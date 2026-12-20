@@ -4,21 +4,21 @@ import { Achievements, type AchievementItem } from "@/components/Achievements";
 import { Metadata } from 'next';
 import { getUserProfile, getAchievements } from '@/lib/db';
 
-const baseUrl = 'https://mohammedkhizershaikh.netlify.app';
+import { BASE_URL, CANONICAL_BIO, DEGREE_NAME, PERSON_NAME, SECONDARY_ROLE } from '@/lib/identity';
+
+const baseUrl = BASE_URL;
 
 // Entity-rich title and description — includes real technology names and location
 // for knowledge graph alignment and AI extraction
 export const metadata: Metadata = {
-  title: 'About Mohammed Khizer Shaikh — Full-Stack Developer & AI/ML Enthusiast',
-  description:
-    'Mohammed Khizer Shaikh is a Full-Stack Web Developer and AI/ML enthusiast currently pursuing a B.E. in Computer Science at SVGU, Ahmedabad. He specializes in React, Next.js, Python, Django, and MongoDB.',
+  title: `About ${PERSON_NAME} — ${SECONDARY_ROLE}`,
+  description: CANONICAL_BIO,
   alternates: {
     canonical: `${baseUrl}/about`,
   },
   openGraph: {
-    title: 'About Mohammed Khizer Shaikh — Full-Stack Developer',
-    description:
-      'Learn about Mohammed Khizer Shaikh, a Full-Stack Developer and AI/ML enthusiast from Ahmedabad, India. Discover his educational background, skills, and technical passion.',
+    title: `About ${PERSON_NAME} — ${SECONDARY_ROLE}`,
+    description: CANONICAL_BIO,
     url: `${baseUrl}/about`,
   },
 };
@@ -30,27 +30,27 @@ const FAQ_ITEMS = [
   {
     question: 'Who is Mohammed Khizer Shaikh?',
     answer:
-      'Mohammed Khizer Shaikh is a Full-Stack Web Developer and AI/ML enthusiast based in Ahmedabad, Gujarat, India. He is currently pursuing a Bachelor of Engineering in Computer Science at Sumandeep Vidyapeeth General University (SVGU) and holds a Diploma in AI/ML from LJ University. He specializes in building high-performance web applications using React, Next.js, Python, and MongoDB.',
+      `${CANONICAL_BIO} He is pursuing ${DEGREE_NAME} (Sumandeep Vidyapeeth General University) and holds a Diploma in Computer Engineering (AI & ML) from LJ University.`,
   },
   {
     question: 'What technologies does Mohammed Khizer Shaikh specialize in?',
     answer:
-      'Mohammed Khizer Shaikh specializes in React, Next.js, TypeScript, Python, Django, MongoDB, Node.js, and Tailwind CSS for full-stack web development. In the AI/ML domain, he works with machine learning algorithms, Python AI/ML libraries, and AI-powered application development. He has professional experience from a Python Developer internship at Way to Web.',
+      'Mohammed Khizer Shaikh specializes in Next.js, React, TypeScript, Node.js, MongoDB, Python, and Django for full-stack web development, alongside AI/ML and computer networking. He also has professional experience from a Python Developer internship at Way to Web.',
   },
   {
     question: 'Is Mohammed Khizer Shaikh available for freelance projects?',
     answer:
-      'Yes, Mohammed Khizer Shaikh is open to freelance web development projects, full-time opportunities, and technical collaborations. He can be reached at work.mkhizer@gmail.com or via the contact form on this website. He is particularly interested in full-stack web development, AI/ML integration projects, and innovative technology solutions.',
+      'Yes, Mohammed Khizer Shaikh is open to freelance web development projects, full-time opportunities, and technical collaborations. He can be reached at work.mkhizer@gmail.com or via the contact form on this website.',
   },
   {
     question: 'Where did Mohammed Khizer Shaikh study?',
     answer:
-      'Mohammed Khizer Shaikh is currently studying for a Bachelor of Engineering in Computer Science (B.E. CSE) at Sumandeep Vidyapeeth General University (SVGU) in Ahmedabad, Gujarat, India. He also completed a Diploma in Artificial Intelligence and Machine Learning (AI/ML) from LJ University, Ahmedabad.',
+      `Mohammed Khizer Shaikh is currently pursuing ${DEGREE_NAME} (Sumandeep Vidyapeeth General University) in Ahmedabad, Gujarat, India, and holds a Diploma in Computer Engineering (AI & ML) from LJ University, Ahmedabad.`,
   },
   {
     question: 'What kind of projects has Mohammed Khizer Shaikh built?',
     answer:
-      "Mohammed Khizer Shaikh has built full-stack web applications, AI-powered assistants and chatbots, Django REST API backends, event management platforms, and portfolio websites. He worked on the Tripboss travel platform at Way to Web. You can explore all his projects at mohammedkhizershaikh.netlify.app/projects.",
+      'Mohammed Khizer Shaikh has built the Fashion Studio Inventory & Billing System, the Tech Kurukshetra public event platform (techkurukshetra.in), and Campus Hub, as well as full-stack web apps and Django backends.',
   },
 ];
 

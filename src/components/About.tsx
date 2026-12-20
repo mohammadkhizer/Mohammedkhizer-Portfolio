@@ -1,9 +1,17 @@
 import * as React from "react";
 import Image from "next/image";
+import Link from "next/link";
 
 import { Card, CardContent } from "@/components/ui/card";
 import { User, Award, GraduationCap, MapPin } from "lucide-react";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
+import {
+  CANONICAL_BIO,
+  DEGREE_NAME,
+  PERSON_NAME,
+  PROFILE_IMAGE_URL,
+  SECONDARY_ROLE,
+} from "@/lib/identity";
 
 export interface ProfileData {
   fullName: string;
@@ -36,8 +44,8 @@ export function About({
             <div className="absolute -inset-2 bg-gradient-to-tr from-primary/30 to-accent/30 rounded-3xl blur-2xl opacity-40" />
             <div className="relative bg-card rounded-3xl overflow-hidden border border-border/50 shadow-2xl aspect-square">
               <Image
-                src={profileImg?.imageUrl || "https://techaura26.netlify.app/Assets/khizer.jpeg"}
-                alt={profileData?.fullName || "Mohammed Khizer Shaikh"}
+                src={profileImg?.imageUrl || PROFILE_IMAGE_URL}
+                alt={`${profileData?.fullName || PERSON_NAME} — ${SECONDARY_ROLE}`}
                 width={600}
                 height={600}
                 priority={true} // Priority loading for LCP
@@ -47,8 +55,8 @@ export function About({
                 data-ai-hint={profileImg?.imageHint || "professional man"}
               />
               <div className="absolute bottom-0 left-0 right-0 p-6 bg-gradient-to-t from-black/80 to-transparent text-white md:hidden">
-                <p className="font-bold text-lg">{profileData?.fullName || "Mohammed Khizer Shaikh"}</p>
-                <p className="text-xs opacity-80 uppercase tracking-widest font-semibold">{profileData?.tagline || "Full Stack Developer"}</p>
+                <p className="font-bold text-lg">{profileData?.fullName || PERSON_NAME}</p>
+                <p className="text-xs opacity-80 uppercase tracking-widest font-semibold">{SECONDARY_ROLE}</p>
               </div>
             </div>
           </div>
@@ -72,24 +80,16 @@ export function About({
             </div>
 
             <div className="space-y-6 text-base md:text-lg text-muted-foreground leading-relaxed">
-              <p>
-                {profileData?.introductionSummary || (
-                  <>
-                    I am a passionate <span className="text-foreground font-semibold underline decoration-primary/40 decoration-4 underline-offset-4">Full-Stack Web Developer</span> and AI/ML enthusiast based in <span className="text-foreground font-medium">Ahmedabad, Gujarat, India</span>.
-                    Currently in my <span className="text-foreground font-medium">3rd Year of CSE at SVGU</span>, I specialize in building
-                    highly performant, user-centric web applications that bridge the gap between complex algorithms and intuitive design.
-                  </>
-                )}
+              <p className="text-foreground/90 font-medium">
+                {CANONICAL_BIO}
               </p>
 
-              <p className="hidden md:block">
-                {profileData?.professionalSummary || (
-                  <>
-                    My technical journey is driven by a curiosity for emerging technologies and a commitment to
-                    delivering clean, maintainable code. From engineering official event websites to developing
-                    AI-powered assistants, I thrive on solving real-world challenges through technology.
-                  </>
-                )}
+              <p>
+                Currently in my 3rd year of{" "}
+                <span className="text-foreground font-semibold">{DEGREE_NAME}</span>{" "}
+                (Sumandeep Vidyapeeth General University) in Ahmedabad, Gujarat, India, and holding a{" "}
+                <span className="text-foreground font-semibold">Diploma in Computer Engineering (AI &amp; ML)</span>{" "}
+                from LJ University, I build performant web applications using Next.js, React, TypeScript, Node.js, Python, Django, and MongoDB.
               </p>
             </div>
 
@@ -124,10 +124,13 @@ export function About({
                 Ahmedabad, Gujarat
               </div>
               <div className="hidden sm:block text-border" aria-hidden="true">|</div>
-              <div className="flex items-center gap-2">
-                <Award className="h-4 w-4 text-primary" aria-hidden="true" />
+              <Link
+                href="/contact"
+                className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 hover:bg-emerald-500/20 transition-colors"
+              >
+                <Award className="h-4 w-4" aria-hidden="true" />
                 Open for Opportunities
-              </div>
+              </Link>
             </div>
           </div>
         </div>

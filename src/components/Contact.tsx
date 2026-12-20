@@ -24,6 +24,9 @@ import { useToast } from "@/hooks/use-toast";
 import { refreshCsrfToken, submitContactForm } from "@/actions/contact";
 import { getStoredUtmParams } from "@/lib/utmTracker";
 import { ConfirmationModal } from "@/components/ConfirmationModal";
+import { CONTACT_EMAIL } from "@/lib/identity";
+
+type ProjectType = "Job" | "Freelance project" | "Collaboration";
 
 interface FieldErrors {
   name?: string;
@@ -49,6 +52,7 @@ export function Contact() {
   const [formDataState, setFormDataState] = React.useState({
     name: "",
     email: "",
+    projectType: "Freelance project" as ProjectType,
     subject: "",
     message: "",
   });
@@ -104,7 +108,10 @@ export function Contact() {
     const formData = new FormData();
     formData.set("name", formDataState.name);
     formData.set("email", formDataState.email);
-    formData.set("subject", formDataState.subject);
+    const composedSubject = formDataState.subject.trim()
+      ? `[${formDataState.projectType}] ${formDataState.subject.trim()}`
+      : `[${formDataState.projectType}] Portfolio Inquiry`;
+    formData.set("subject", composedSubject);
     formData.set("message", formDataState.message);
 
     if (csrfToken) formData.set("csrfToken", csrfToken);
@@ -159,12 +166,24 @@ export function Contact() {
   };
 
   const handleResetForm = () => {
-    setFormDataState({ name: "", email: "", subject: "", message: "" });
+    setFormDataState({
+      name: "",
+      email: "",
+      projectType: "Freelance project",
+      subject: "",
+      message: "",
+    });
     setFieldErrors({});
     setServerError(null);
     setIsSuccess(false);
     setShowResetConfirm(false);
   };
+
+  const mailtoFallbackHref = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(
+    `[${formDataState.projectType}] ${formDataState.subject || "Portfolio Inquiry"}`
+  )}&body=${encodeURIComponent(
+    formDataState.message || `Hi Mohammed Khizer,\n\nI am reaching out regarding a ${formDataState.projectType.toLowerCase()}.`
+  )}`;
 
   return (
     <section id="contact" className="py-24 relative">
@@ -329,6 +348,12 @@ export function Contact() {
                         <div className="space-y-1">
                           <strong className="font-bold">Submission Failed</strong>
                           <p>{serverError}</p>
+                          <a
+                            href={mailtoFallbackHref}
+                            className="inline-flex items-center gap-1 underline font-semibold hover:opacity-80"
+                          >
+                            Send via your email app instead ({CONTACT_EMAIL})
+                          </a>
                         </div>
                       </div>
                     )}
@@ -376,17 +401,41 @@ export function Contact() {
                       </div>
                     </div>
 
-                    <div className="space-y-2">
-                      <label className="text-sm font-semibold" htmlFor="subject">
-                        Subject (Optional)
-                      </label>
-                      <Input
-                        id="subject"
-                        name="subject"
-                        value={formDataState.subject}
-                        onChange={(e) => setFormDataState({ ...formDataState, subject: e.target.value })}
-                        placeholder="Project Inquiry"
-                      />
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                      <div className="space-y-2">
+                        <label className="text-sm font-semibold" htmlFor="projectType">
+                          Project Type <span className="text-destructive">*</span>
+                        </label>
+                        <select
+                          id="projectType"
+                          name="projectType"
+                          value={formDataState.projectType}
+                          onChange={(e) =>
+                            setFormDataState({
+                              ...formDataState,
+                              projectType: e.target.value as ProjectType,
+                            })
+                          }
+                          className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                        >
+                          <option value="Job">Job</option>
+                          <option value="Freelance project">Freelance project</option>
+                          <option value="Collaboration">Collaboration</option>
+                        </select>
+                      </div>
+
+                      <div className="space-y-2">
+                        <label className="text-sm font-semibold" htmlFor="subject">
+                          Subject (Optional)
+                        </label>
+                        <Input
+                          id="subject"
+                          name="subject"
+                          value={formDataState.subject}
+                          onChange={(e) => setFormDataState({ ...formDataState, subject: e.target.value })}
+                          placeholder="Project Inquiry"
+                        />
+                      </div>
                     </div>
 
                     <div className="space-y-2">
@@ -442,9 +491,17 @@ export function Contact() {
                       )}
                     </div>
 
-                    <p className="text-[10px] text-center text-muted-foreground italic">
-                      All inputs are sanitized and protected by IP-based rate limiting.
-                    </p>
+                    <div className="flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-muted-foreground">
+                      <span className="italic">
+                        All inputs are sanitized and protected by IP-based rate limiting.
+                      </span>
+                      <a
+                        href={mailtoFallbackHref}
+                        className="font-semibold text-primary hover:underline underline-offset-4 shrink-0"
+                      >
+                        Prefer email? Use mailto fallback
+                      </a>
+                    </div>
                   </form>
                 )}
               </CardContent>

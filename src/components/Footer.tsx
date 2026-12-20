@@ -3,8 +3,18 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Github, Linkedin, Instagram, Mail, Phone, MapPin, ArrowUpRight, ShieldCheck } from "lucide-react";
+import { Github, Linkedin, Instagram, Mail, Phone, MapPin, ArrowUpRight, ShieldCheck, Building2 } from "lucide-react";
 import { LastUpdatedDate } from "@/components/LastUpdatedDate";
+import {
+  CANONICAL_BIO,
+  COMTRACK_URL,
+  CONTACT_EMAIL,
+  CONTACT_PHONE,
+  CONTACT_PHONE_E164,
+  LOCATION_LABEL,
+  PERSON_NAME,
+  SOCIAL_LINKS,
+} from "@/lib/identity";
 
 export function Footer() {
   const [year, setYear] = React.useState<number | null>(null);
@@ -31,14 +41,24 @@ export function Footer() {
               MK<span className="text-primary">.</span>
             </Link>
             <p className="text-sm text-muted-foreground max-w-sm leading-relaxed">
-              Mohammed Khizer Shaikh is a Full-Stack Web Developer and AI/ML engineer specializing in building high-performance web applications using React, Next.js, Django, and MongoDB.
+              {CANONICAL_BIO}
             </p>
             <div className="flex flex-wrap items-center gap-2">
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-green-500/10 text-green-500 text-[10px] font-bold uppercase tracking-wider border border-green-500/20">
                 <ShieldCheck className="h-3.5 w-3.5" />
                 Secure, SSL Protected
               </div>
-              <LastUpdatedDate date="October 2026" />
+              <a
+                href={COMTRACK_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/10 text-primary text-[10px] font-bold uppercase tracking-wider border border-primary/20 hover:bg-primary/20 transition-colors"
+              >
+                <Building2 className="h-3.5 w-3.5" aria-hidden="true" />
+                Comtrack Infotech
+                <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
+              </a>
+              <LastUpdatedDate date="December 2026" />
             </div>
           </div>
 
@@ -80,18 +100,18 @@ export function Footer() {
             <address className="space-y-2.5 text-sm font-semibold text-muted-foreground not-italic">
               <div className="flex items-center gap-2">
                 <MapPin className="h-4 w-4 text-primary shrink-0" aria-hidden="true" />
-                <span>Ahmedabad, Gujarat, India</span>
+                <span>{LOCATION_LABEL}</span>
               </div>
               <div className="flex items-center gap-2">
                 <Mail className="h-4 w-4 text-primary shrink-0" aria-hidden="true" />
-                <a href="mailto:work.mkhizer@gmail.com" className="hover:text-primary transition-colors">
-                  work.mkhizer@gmail.com
+                <a href={`mailto:${CONTACT_EMAIL}`} className="hover:text-primary transition-colors">
+                  {CONTACT_EMAIL}
                 </a>
               </div>
               <div className="flex items-center gap-2">
                 <Phone className="h-4 w-4 text-primary shrink-0" aria-hidden="true" />
-                <a href="tel:+919510865651" className="hover:text-primary transition-colors">
-                  +91 9510865651
+                <a href={`tel:${CONTACT_PHONE_E164}`} className="hover:text-primary transition-colors">
+                  {CONTACT_PHONE}
                 </a>
               </div>
             </address>
@@ -102,13 +122,13 @@ export function Footer() {
         {/* Footer Bottom Bar */}
         <div className="flex flex-col md:flex-row justify-between items-center gap-6 pt-8">
           <p className="text-xs text-muted-foreground font-semibold">
-            &copy; {year || "..."} Mohammed Khizer Shaikh. All rights reserved.
+            &copy; {year || "..."} {PERSON_NAME}. All rights reserved.
           </p>
 
           {/* Social Profiles Grid */}
           <div className="flex items-center gap-4">
             <a
-              href="https://in.linkedin.com/in/mohammed-khizer-shaikh"
+              href={SOCIAL_LINKS.linkedin}
               target="_blank"
               rel="noopener noreferrer me"
               className="p-2 rounded-xl bg-secondary/50 border border-border/50 text-muted-foreground hover:text-primary hover:border-primary/30 hover:bg-primary/5 transition-all"
@@ -117,7 +137,7 @@ export function Footer() {
               <Linkedin className="h-4 w-4" />
             </a>
             <a
-              href="https://github.com/mohammadkhizer"
+              href={SOCIAL_LINKS.github}
               target="_blank"
               rel="noopener noreferrer me"
               className="p-2 rounded-xl bg-secondary/50 border border-border/50 text-muted-foreground hover:text-primary hover:border-primary/30 hover:bg-primary/5 transition-all"
@@ -126,7 +146,7 @@ export function Footer() {
               <Github className="h-4 w-4" />
             </a>
             <a
-              href="https://www.instagram.com/khizerrrr11/"
+              href={SOCIAL_LINKS.instagram}
               target="_blank"
               rel="noopener noreferrer me"
               className="p-2 rounded-xl bg-secondary/50 border border-border/50 text-muted-foreground hover:text-primary hover:border-primary/30 hover:bg-primary/5 transition-all"
