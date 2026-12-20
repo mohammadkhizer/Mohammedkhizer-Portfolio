@@ -31,8 +31,11 @@ const ClosingCtaSchema: Schema = new Schema(
   },
   {
     timestamps: true,
+    strict: true,
     collection: 'closing_cta',
   }
 );
+
+ClosingCtaSchema.index({ isPublished: 1 });
 
 export default mongoose.models.ClosingCta || mongoose.model<IClosingCta>('ClosingCta', ClosingCtaSchema);

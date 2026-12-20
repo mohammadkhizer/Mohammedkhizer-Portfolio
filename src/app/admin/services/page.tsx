@@ -2,18 +2,29 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { useToast } from "@/hooks/use-toast";
+import { Badge } from "@/components/ui/badge";
 import {
-  saveServiceAction,
-  deleteServiceAction,
-  reorderServicesAction,
-} from "@/actions/cms";
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { useToast } from "@/hooks/use-toast";
+import { useUnsavedChangesWarning } from "@/hooks/use-unsaved-warning";
+import { ServiceSchema } from "@/lib/validations/cms";
 import {
   Loader2,
   Plus,
@@ -24,8 +35,7 @@ import {
   ArrowUp,
   ArrowDown,
   X,
-  Check,
-  PlusCircle,
+  GripVertical,
 } from "lucide-react";
 
 interface ServiceItem {
@@ -34,7 +44,7 @@ interface ServiceItem {
   title: string;
   shortDescription?: string;
   bullets: string[];
-  timeline: string;
+  timeline?: string;
   buttonText: string;
   buttonUrl: string;
   order: number;
@@ -42,34 +52,45 @@ interface ServiceItem {
   isPublished: boolean;
 }
 
+type ServiceFormValues = z.infer<typeof ServiceSchema>;
+
 export default function ServicesAdmin() {
   const { toast } = useToast();
   const [loading, setLoading] = React.useState(true);
-  const [saving, setSaving] = React.useState(false);
   const [services, setServices] = React.useState<ServiceItem[]>([]);
-
-  // Form modal state
+  const [dragIndex, setDragIndex] = React.useState<number | null>(null);
   const [isEditing, setIsEditing] = React.useState(false);
-  const [editId, setEditId] = React.useState<string | null>(null);
-  const [title, setTitle] = React.useState("");
-  const [shortDescription, setShortDescription] = React.useState("");
-  const [bullets, setBullets] = React.useState<string[]>([""]);
-  const [timeline, setTimeline] = React.useState("");
-  const [buttonText, setButtonText] = React.useState("Discuss your project");
-  const [buttonUrl, setButtonUrl] = React.useState("/contact");
-  const [featured, setFeatured] = React.useState(false);
-  const [isPublished, setIsPublished] = React.useState(true);
-
-  // Delete modal state
+  const [editTargetId, setEditTargetId] = React.useState<string | null>(null);
   const [deleteCandidate, setDeleteCandidate] = React.useState<ServiceItem | null>(null);
+  const [deleting, setDeleting] = React.useState(false);
+
+  const form = useForm<ServiceFormValues>({
+    resolver: zodResolver(ServiceSchema),
+    defaultValues: {
+      title: "",
+      shortDescription: "",
+      bullets: ["Key deliverable 1"],
+      timeline: "",
+      buttonText: "Discuss your project",
+      buttonUrl: "/contact",
+      order: 0,
+      featured: false,
+      isPublished: true,
+    },
+  });
+
+  const { isDirty, isSubmitting, errors } = form.formState;
+  useUnsavedChangesWarning(isEditing && isDirty);
+  const bullets = form.watch("bullets") || [];
 
   const loadData = React.useCallback(async () => {
     try {
       const res = await fetch("/api/admin/cms/services");
       const json = await res.json();
-      if (json.data) {
-        setServices(json.data);
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || "Failed to load services");
       }
+      setServices(json.data || []);
     } catch (err: any) {
       toast({
         variant: "destructive",
@@ -86,120 +107,138 @@ export default function ServicesAdmin() {
   }, [loadData]);
 
   const openCreateModal = () => {
-    setEditId(null);
-    setTitle("");
-    setShortDescription("");
-    setBullets(["Feature bullet 1", "Feature bullet 2", "Feature bullet 3"]);
-    setTimeline("");
-    setButtonText("Discuss your project");
-    setButtonUrl("/contact");
-    setFeatured(false);
-    setIsPublished(true);
+    setEditTargetId(null);
+    form.reset({
+      title: "",
+      shortDescription: "",
+      bullets: ["Feature bullet 1", "Feature bullet 2"],
+      timeline: "",
+      buttonText: "Discuss your project",
+      buttonUrl: "/contact",
+      order: services.length + 1,
+      featured: false,
+      isPublished: true,
+    });
     setIsEditing(true);
   };
 
   const openEditModal = (service: ServiceItem) => {
-    setEditId(service._id || service.id);
-    setTitle(service.title);
-    setShortDescription(service.shortDescription || "");
-    setBullets(service.bullets?.length ? service.bullets : [""]);
-    setTimeline(service.timeline);
-    setButtonText(service.buttonText);
-    setButtonUrl(service.buttonUrl);
-    setFeatured(!!service.featured);
-    setIsPublished(service.isPublished !== false);
+    setEditTargetId(service._id || service.id);
+    form.reset({
+      id: service.id,
+      title: service.title,
+      shortDescription: service.shortDescription || "",
+      bullets: service.bullets?.length ? service.bullets : [""],
+      timeline: service.timeline || "",
+      buttonText: service.buttonText || "Discuss your project",
+      buttonUrl: service.buttonUrl || "/contact",
+      order: service.order ?? 0,
+      featured: !!service.featured,
+      isPublished: service.isPublished !== false,
+    });
     setIsEditing(true);
   };
 
-  const handleBulletChange = (idx: number, val: string) => {
-    setBullets((prev) => {
-      const copy = [...prev];
-      copy[idx] = val;
-      return copy;
-    });
-  };
-
-  const addBullet = () => {
-    setBullets((prev) => [...prev, ""]);
-  };
-
-  const removeBullet = (idx: number) => {
-    setBullets((prev) => prev.filter((_, i) => i !== idx));
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSaving(true);
+  const onSubmit = async (values: ServiceFormValues) => {
     try {
-      await saveServiceAction({
-        _id: editId || undefined,
-        title,
-        shortDescription,
-        bullets: bullets.filter((b) => b.trim().length > 0),
-        timeline,
-        buttonText,
-        buttonUrl,
-        order: editId ? (services.find((s) => (s._id || s.id) === editId)?.order ?? 0) : services.length,
-        featured,
-        isPublished,
-      });
+      const url = editTargetId
+        ? `/api/admin/cms/services/${encodeURIComponent(editTargetId)}`
+        : "/api/admin/cms/services";
+      const method = editTargetId ? "PUT" : "POST";
 
-      toast({
-        title: editId ? "Service Updated" : "Service Created",
-        description: `"${title}" has been saved and published to the site.`,
+      const res = await fetch(url, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(values),
       });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || "Failed to save service");
+      }
 
       setIsEditing(false);
       await loadData();
+      toast({
+        title: editTargetId ? "Service Updated" : "Service Created",
+        description: "Public services section has been revalidated.",
+      });
     } catch (err: any) {
       toast({
         variant: "destructive",
         title: "Save Failed",
-        description: err.message || "Failed to save service.",
+        description: err.message,
       });
-    } finally {
-      setSaving(false);
     }
   };
 
-  const handleDelete = async () => {
-    if (!deleteCandidate) return;
+  const handleTogglePublished = async (service: ServiceItem) => {
+    const targetId = service._id || service.id;
+    const prev = [...services];
+    const nextVal = !service.isPublished;
+
+    setServices((list) =>
+      list.map((s) => ((s._id || s.id) === targetId ? { ...s, isPublished: nextVal } : s))
+    );
+
     try {
-      await deleteServiceAction(deleteCandidate._id || deleteCandidate.id);
-      toast({
-        title: "Service Removed",
-        description: `"${deleteCandidate.title}" was deleted.`,
+      const res = await fetch(`/api/admin/cms/services/${encodeURIComponent(targetId)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isPublished: nextVal }),
       });
-      setDeleteCandidate(null);
-      await loadData();
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.error || "Failed to update status");
+      toast({ title: nextVal ? "Service Published" : "Service Unpublished" });
     } catch (err: any) {
-      toast({
-        variant: "destructive",
-        title: "Delete Failed",
-        description: err.message || "Failed to remove service.",
-      });
+      setServices(prev);
+      toast({ variant: "destructive", title: "Update Failed", description: err.message });
     }
   };
 
-  const handleMove = async (index: number, direction: "up" | "down") => {
-    const targetIndex = direction === "up" ? index - 1 : index + 1;
-    if (targetIndex < 0 || targetIndex >= services.length) return;
+  const handleReorder = async (fromIdx: number, toIdx: number) => {
+    if (toIdx < 0 || toIdx >= services.length || fromIdx === toIdx) return;
+    const prev = [...services];
+    const next = [...services];
+    const [moved] = next.splice(fromIdx, 1);
+    next.splice(toIdx, 0, moved);
+    const reindexed = next.map((item, i) => ({ ...item, order: i + 1 }));
+    setServices(reindexed);
 
-    const reordered = [...services];
-    const [moved] = reordered.splice(index, 1);
-    reordered.splice(targetIndex, 0, moved);
-
-    setServices(reordered);
     try {
-      const ids = reordered.map((s) => s._id || s.id);
-      await reorderServicesAction(ids);
-    } catch {
-      toast({
-        variant: "destructive",
-        title: "Reorder Failed",
-        description: "Failed to persist ordering to database.",
+      const res = await fetch("/api/admin/cms/services/reorder", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderedIds: reindexed.map((s) => s._id || s.id) }),
       });
-      await loadData();
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.error || "Reorder failed");
+      toast({ title: "Order Updated" });
+    } catch (err: any) {
+      setServices(prev);
+      toast({ variant: "destructive", title: "Reorder Failed", description: err.message });
+    }
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteCandidate) return;
+    const targetId = deleteCandidate._id || deleteCandidate.id;
+    const prev = [...services];
+    setDeleting(true);
+    setServices((list) => list.filter((s) => (s._id || s.id) !== targetId));
+
+    try {
+      const res = await fetch(`/api/admin/cms/services/${encodeURIComponent(targetId)}`, {
+        method: "DELETE",
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.error || "Delete failed");
+      toast({ title: "Service Deleted" });
+      setDeleteCandidate(null);
+    } catch (err: any) {
+      setServices(prev);
+      toast({ variant: "destructive", title: "Delete Failed", description: err.message });
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -217,10 +256,10 @@ export default function ServicesAdmin() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
             <Layers className="w-6 h-6 text-primary" />
-            Services Management
+            Services &amp; Packages
           </h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Manage business offerings, repeatable bullet points, timelines, and ordering.
+            Manage service cards, deliverables, featured badge, and display order.
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -230,281 +269,216 @@ export default function ServicesAdmin() {
               Live Preview
             </Link>
           </Button>
-          <Button
-            onClick={openCreateModal}
-            size="sm"
-            className="gap-1.5 bg-primary hover:bg-primary/90 text-primary-foreground font-medium"
-          >
+          <Button onClick={openCreateModal} size="sm" className="gap-1.5">
             <Plus className="w-4 h-4" />
-            Add Service
+            New Service
           </Button>
         </div>
       </div>
 
-      {/* Services List */}
-      <div className="space-y-4">
-        {services.length === 0 ? (
-          <div className="text-center py-12 border border-dashed rounded-xl border-border bg-card/40">
-            <Layers className="w-12 h-12 text-muted-foreground mx-auto mb-3 opacity-40" />
-            <h3 className="text-base font-semibold">No services found</h3>
-            <p className="text-xs text-muted-foreground mt-1">
-              Click &quot;Add Service&quot; above to add your first offering.
-            </p>
-          </div>
-        ) : (
-          services.map((svc, idx) => (
+      {services.length === 0 ? (
+        <Card className="border-dashed">
+          <CardContent className="py-12 text-center space-y-3">
+            <p className="text-muted-foreground text-sm">No services found in database.</p>
+            <Button onClick={openCreateModal} size="sm" variant="outline">
+              Create your first service
+            </Button>
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="space-y-3">
+          {services.map((service, idx) => (
             <Card
-              key={svc._id || svc.id || idx}
-              className="glass border-border/70 hover:border-primary/40 transition-colors"
+              key={service._id || service.id}
+              draggable
+              onDragStart={() => setDragIndex(idx)}
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={() => {
+                if (dragIndex !== null && dragIndex !== idx) {
+                  handleReorder(dragIndex, idx);
+                }
+                setDragIndex(null);
+              }}
+              className="border-border/60 hover:border-primary/40 transition-colors"
             >
-              <CardContent className="p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-                <div className="flex items-start gap-4">
-                  <div className="flex flex-col items-center gap-1 mt-1 text-muted-foreground">
-                    <button
-                      type="button"
-                      disabled={idx === 0}
-                      onClick={() => handleMove(idx, "up")}
-                      className="p-1 hover:text-primary disabled:opacity-30"
-                    >
-                      <ArrowUp className="w-4 h-4" />
-                    </button>
-                    <span className="text-xs font-mono">{idx + 1}</span>
-                    <button
-                      type="button"
-                      disabled={idx === services.length - 1}
-                      onClick={() => handleMove(idx, "down")}
-                      className="p-1 hover:text-primary disabled:opacity-30"
-                    >
-                      <ArrowDown className="w-4 h-4" />
-                    </button>
-                  </div>
-
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <h3 className="font-semibold text-lg">{svc.title}</h3>
-                      {svc.featured && (
-                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-primary/20 text-primary border border-primary/30">
-                          Featured
-                        </span>
-                      )}
-                      {!svc.isPublished && (
-                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-secondary text-muted-foreground">
-                          Draft
-                        </span>
-                      )}
+              <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="flex items-start gap-3 min-w-0">
+                  <GripVertical className="w-5 h-5 text-muted-foreground cursor-grab mt-1 shrink-0" />
+                  <div className="space-y-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-xs font-mono text-muted-foreground">#{service.order ?? idx + 1}</span>
+                      <h3 className="font-bold text-base truncate">{service.title}</h3>
+                      {service.featured && <Badge>Most Requested</Badge>}
+                      <Badge variant={service.isPublished ? "default" : "secondary"}>
+                        {service.isPublished ? "Published" : "Draft"}
+                      </Badge>
                     </div>
-                    {svc.shortDescription && (
-                      <p className="text-sm text-muted-foreground mt-1">{svc.shortDescription}</p>
+                    {service.shortDescription && (
+                      <p className="text-xs text-muted-foreground line-clamp-1">{service.shortDescription}</p>
                     )}
-                    <div className="flex flex-wrap gap-2 mt-3 text-xs text-muted-foreground">
-                      <span className="px-2 py-0.5 rounded bg-secondary/50 border border-border">
-                        {svc.timeline}
-                      </span>
-                      <span className="px-2 py-0.5 rounded bg-secondary/50 border border-border">
-                        {svc.bullets?.length || 0} bullets
-                      </span>
-                      <span className="px-2 py-0.5 rounded bg-secondary/50 border border-border">
-                        CTA: {svc.buttonText} → {svc.buttonUrl}
-                      </span>
-                    </div>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 self-end md:self-center shrink-0">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => openEditModal(svc)}
-                    className="gap-1 border-border/80 hover:border-primary/50"
-                  >
-                    <Pencil className="w-3.5 h-3.5" />
-                    Edit
+                <div className="flex items-center gap-2 shrink-0">
+                  <Switch
+                    checked={service.isPublished !== false}
+                    onCheckedChange={() => handleTogglePublished(service)}
+                    aria-label={`Toggle ${service.title} published`}
+                  />
+                  <Button variant="ghost" size="icon" disabled={idx === 0} onClick={() => handleReorder(idx, idx - 1)}>
+                    <ArrowUp className="w-4 h-4" />
+                  </Button>
+                  <Button variant="ghost" size="icon" disabled={idx === services.length - 1} onClick={() => handleReorder(idx, idx + 1)}>
+                    <ArrowDown className="w-4 h-4" />
+                  </Button>
+                  <Button variant="outline" size="icon" onClick={() => openEditModal(service)}>
+                    <Pencil className="w-4 h-4" />
                   </Button>
                   <Button
                     variant="ghost"
-                    size="sm"
-                    onClick={() => setDeleteCandidate(svc)}
-                    className="text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                    size="icon"
+                    className="text-destructive hover:bg-destructive/10"
+                    onClick={() => setDeleteCandidate(service)}
                   >
-                    <Trash2 className="w-3.5 h-3.5" />
+                    <Trash2 className="w-4 h-4" />
                   </Button>
                 </div>
               </CardContent>
             </Card>
-          ))
-        )}
-      </div>
+          ))}
+        </div>
+      )}
 
-      {/* Edit / Create Modal */}
       {isEditing && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in">
-          <Card className="w-full max-w-2xl max-h-[90vh] overflow-y-auto glass border-primary/30 shadow-2xl bg-card">
-            <CardHeader className="flex flex-row items-center justify-between border-b border-border/60 pb-4">
-              <div>
-                <CardTitle className="text-lg">
-                  {editId ? "Edit Service" : "Add New Service"}
-                </CardTitle>
-                <CardDescription>Enter details and bullet points for this offering</CardDescription>
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <Card className="w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+            <CardContent className="p-6 space-y-5">
+              <div className="flex items-center justify-between border-b pb-3">
+                <h2 className="text-lg font-bold">{editTargetId ? "Edit Service" : "Create Service"}</h2>
+                <Button variant="ghost" size="icon" onClick={() => setIsEditing(false)}>
+                  <X className="w-4 h-4" />
+                </Button>
               </div>
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => setIsEditing(false)}
-                className="text-muted-foreground hover:text-foreground"
-              >
-                <X className="w-4 h-4" />
-              </Button>
-            </CardHeader>
 
-            <form onSubmit={handleSubmit}>
-              <CardContent className="space-y-4 pt-5">
-                <div className="flex items-center justify-between p-3 rounded-lg bg-secondary/20 border border-border/60">
-                  <div className="space-y-0.5">
-                    <Label className="text-sm font-medium">Published Status</Label>
-                    <p className="text-xs text-muted-foreground">Visible on public portfolio</p>
-                  </div>
-                  <Switch checked={isPublished} onCheckedChange={setIsPublished} />
+              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+                <div className="space-y-1.5">
+                  <Label htmlFor="title">Title</Label>
+                  <Input id="title" {...form.register("title")} />
+                  {errors.title && <p className="text-xs text-destructive">{errors.title.message}</p>}
                 </div>
 
-                <div className="space-y-2">
-                  <Label htmlFor="svc-title">Service Title</Label>
-                  <Input
-                    id="svc-title"
-                    value={title}
-                    onChange={(e) => setTitle(e.target.value)}
-                    placeholder="e.g. Inventory & Billing Systems"
-                    required
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="svc-desc">Short Summary</Label>
-                  <Textarea
-                    id="svc-desc"
-                    value={shortDescription}
-                    onChange={(e) => setShortDescription(e.target.value)}
-                    placeholder="Brief description of the service outcome..."
-                    rows={2}
-                  />
+                <div className="space-y-1.5">
+                  <Label htmlFor="shortDescription">Description</Label>
+                  <Textarea id="shortDescription" rows={2} {...form.register("shortDescription")} />
                 </div>
 
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <Label>Deliverable Bullets (3-4 items)</Label>
+                    <Label>Deliverable Bullets</Label>
                     <Button
                       type="button"
-                      variant="ghost"
                       size="sm"
-                      onClick={addBullet}
-                      className="text-xs text-primary gap-1"
+                      variant="outline"
+                      onClick={() => form.setValue("bullets", [...bullets, ""], { shouldDirty: true })}
                     >
-                      <PlusCircle className="w-3.5 h-3.5" />
-                      Add Bullet
+                      <Plus className="w-3.5 h-3.5 mr-1" /> Add Bullet
                     </Button>
                   </div>
-                  <div className="space-y-2">
-                    {bullets.map((bullet, idx) => (
-                      <div key={idx} className="flex items-center gap-2">
-                        <Input
-                          value={bullet}
-                          onChange={(e) => handleBulletChange(idx, e.target.value)}
-                          placeholder={`Bullet point ${idx + 1}`}
-                          required
-                        />
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => removeBullet(idx)}
-                          className="shrink-0 text-muted-foreground hover:text-destructive"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </Button>
-                      </div>
-                    ))}
+                  {bullets.map((b, i) => (
+                    <div key={i} className="flex gap-2">
+                      <Input
+                        value={b}
+                        onChange={(e) => {
+                          const next = [...bullets];
+                          next[i] = e.target.value;
+                          form.setValue("bullets", next, { shouldDirty: true });
+                        }}
+                      />
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        disabled={bullets.length <= 1}
+                        onClick={() =>
+                          form.setValue(
+                            "bullets",
+                            bullets.filter((_, idx) => idx !== i),
+                            { shouldDirty: true }
+                          )
+                        }
+                      >
+                        <Trash2 className="w-4 h-4 text-destructive" />
+                      </Button>
+                    </div>
+                  ))}
+                  {errors.bullets && <p className="text-xs text-destructive">{errors.bullets.message}</p>}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="timeline">Timeline (Optional)</Label>
+                    <Input id="timeline" {...form.register("timeline")} placeholder="e.g. 2-4 weeks" />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="buttonText">Button Label</Label>
+                    <Input id="buttonText" {...form.register("buttonText")} />
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="svc-timeline">Typical Timeline</Label>
-                    <Input
-                      id="svc-timeline"
-                      value={timeline}
-                      onChange={(e) => setTimeline(e.target.value)}
-                      placeholder="e.g. 4–6 weeks depending on scope"
-                      required
+                <div className="space-y-1.5">
+                  <Label htmlFor="buttonUrl">Button Link</Label>
+                  <Input id="buttonUrl" {...form.register("buttonUrl")} />
+                  {errors.buttonUrl && <p className="text-xs text-destructive">{errors.buttonUrl.message}</p>}
+                </div>
+
+                <div className="flex flex-wrap gap-6 pt-2">
+                  <div className="flex items-center gap-2">
+                    <Switch
+                      checked={form.watch("featured")}
+                      onCheckedChange={(v) => form.setValue("featured", v, { shouldDirty: true })}
                     />
+                    <Label>Featured (&ldquo;Most Requested&rdquo;)</Label>
                   </div>
-                  <div className="flex items-center justify-between pt-6">
-                    <Label htmlFor="svc-featured" className="text-sm">
-                      Featured Card
-                    </Label>
-                    <Switch id="svc-featured" checked={featured} onCheckedChange={setFeatured} />
+                  <div className="flex items-center gap-2">
+                    <Switch
+                      checked={form.watch("isPublished")}
+                      onCheckedChange={(v) => form.setValue("isPublished", v, { shouldDirty: true })}
+                    />
+                    <Label>Published</Label>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="svc-btn-text">Button Label</Label>
-                    <Input
-                      id="svc-btn-text"
-                      value={buttonText}
-                      onChange={(e) => setButtonText(e.target.value)}
-                      placeholder="Discuss your project"
-                      required
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="svc-btn-url">Button URL</Label>
-                    <Input
-                      id="svc-btn-url"
-                      value={buttonUrl}
-                      onChange={(e) => setButtonUrl(e.target.value)}
-                      placeholder="/contact"
-                      required
-                    />
-                  </div>
+                <div className="flex justify-end gap-2 pt-4 border-t">
+                  <Button type="button" variant="outline" onClick={() => setIsEditing(false)} disabled={isSubmitting}>
+                    Cancel
+                  </Button>
+                  <Button type="submit" disabled={isSubmitting}>
+                    {isSubmitting && <Loader2 className="w-4 h-4 animate-spin mr-2" />}
+                    {editTargetId ? "Save Changes" : "Create Service"}
+                  </Button>
                 </div>
-              </CardContent>
-
-              <div className="flex items-center justify-end gap-3 p-4 border-t border-border/60 bg-secondary/10">
-                <Button type="button" variant="outline" onClick={() => setIsEditing(false)}>
-                  Cancel
-                </Button>
-                <Button
-                  type="submit"
-                  disabled={saving}
-                  className="bg-primary hover:bg-primary/90 text-primary-foreground font-medium gap-1.5"
-                >
-                  {saving && <Loader2 className="w-4 h-4 animate-spin" />}
-                  Save Service
-                </Button>
-              </div>
-            </form>
+              </form>
+            </CardContent>
           </Card>
         </div>
       )}
 
-      {/* Delete Confirmation Modal */}
-      {deleteCandidate && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in">
-          <Card className="w-full max-w-md glass border-destructive/40 bg-card p-6 space-y-4">
-            <h3 className="text-lg font-bold">Delete Service?</h3>
-            <p className="text-sm text-muted-foreground">
-              Are you sure you want to remove &quot;{deleteCandidate.title}&quot;? This action cannot be undone.
-            </p>
-            <div className="flex justify-end gap-3 pt-2">
-              <Button variant="outline" onClick={() => setDeleteCandidate(null)}>
-                Cancel
-              </Button>
-              <Button variant="destructive" onClick={handleDelete}>
-                Confirm Delete
-              </Button>
-            </div>
-          </Card>
-        </div>
-      )}
+      <AlertDialog open={!!deleteCandidate} onOpenChange={(o) => !o && setDeleteCandidate(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Service</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete &ldquo;{deleteCandidate?.title}&rdquo;? This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmDelete} disabled={deleting} className="bg-destructive text-destructive-foreground">
+              {deleting ? "Deleting..." : "Delete"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

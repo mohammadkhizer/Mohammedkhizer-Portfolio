@@ -2,7 +2,9 @@ import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
 import { Metadata } from 'next';
-import { getProject } from '@/lib/db';
+import { getProjectData } from '@/lib/cms';
+import { isFilled } from '@/lib/content-guard';
+import { sanitizeSvg } from '@/lib/sanitize';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -382,7 +384,7 @@ function StructuredArchitectureSvg({
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { id } = await params;
-  const project = await getProject(id);
+  const project = await getProjectData(id);
 
   if (!project) {
     return {
@@ -396,13 +398,13 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
   return {
     title: `${displayTitle} — Mohammed Khizer Shaikh`,
-    description: details.overview.slice(0, 155),
+    description: (isFilled(project.overview) ? project.overview : details.overview).slice(0, 155),
     alternates: {
       canonical: `${baseUrl}/projects/${id}`,
     },
     openGraph: {
       title: `${displayTitle} — Mohammed Khizer Shaikh`,
-      description: details.overview.slice(0, 155),
+      description: (isFilled(project.overview) ? project.overview : details.overview).slice(0, 155),
       url: `${baseUrl}/projects/${id}`,
     },
   };
@@ -412,7 +414,7 @@ export const dynamic = 'force-dynamic';
 
 export default async function ProjectDetailPage({ params }: PageProps) {
   const { id } = await params;
-  const project = await getProject(id);
+  const project = await getProjectData(id);
 
   if (!project) {
     notFound();
@@ -420,12 +422,14 @@ export default async function ProjectDetailPage({ params }: PageProps) {
 
   const details = getCaseStudyDetails(project);
   const displayTitle = details.displayTitle || project.title;
-  const overviewText = project.overview || details.overview;
-  const problemText = project.problem || details.problem;
-  const whatIBuiltText = project.whatIBuilt || details.built;
-  const resultText = project.result || details.result;
+  const statusLabel = project.status || details.statusLabel;
+  const overviewText = isFilled(project.overview) ? project.overview : details.overview;
+  const problemText = isFilled(project.problem) ? project.problem : details.problem;
+  const whatIBuiltText = isFilled(project.whatIBuilt) ? project.whatIBuilt : details.built;
+  const resultText = isFilled(project.result) ? project.result : details.result;
   const stackItems =
     project.skillIds && project.skillIds.length > 0 ? project.skillIds : details.stack;
+  const sanitizedSvg = project.diagramSvg ? sanitizeSvg(project.diagramSvg) : '';
   const hasCustomDiagram = !!(
     project.architectureDiagram?.nodes && project.architectureDiagram.nodes.length > 0
   );
@@ -522,10 +526,10 @@ export default async function ProjectDetailPage({ params }: PageProps) {
                   {project.categorySlug}
                 </span>
               )}
-              {details.statusLabel && (
+              {isFilled(statusLabel) && (
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest bg-secondary text-foreground border border-border/50">
                   <Clock className="h-3 w-3 text-primary" aria-hidden="true" />
-                  {details.statusLabel}
+                  {statusLabel}
                 </span>
               )}
             </div>
@@ -557,48 +561,56 @@ export default async function ProjectDetailPage({ params }: PageProps) {
           </header>
 
           {/* 1. Overview */}
-          <section className="space-y-2">
-            <div className="flex items-center gap-2 text-xs font-black uppercase tracking-widest text-muted-foreground">
-              <FileText className="h-4 w-4 text-primary" aria-hidden="true" />
-              <h2>Overview</h2>
-            </div>
-            <p className="text-sm md:text-base text-foreground/90 leading-relaxed pl-6">
-              {overviewText}
-            </p>
-          </section>
+          {isFilled(overviewText) && (
+            <section className="space-y-2">
+              <div className="flex items-center gap-2 text-xs font-black uppercase tracking-widest text-muted-foreground">
+                <FileText className="h-4 w-4 text-primary" aria-hidden="true" />
+                <h2>Overview</h2>
+              </div>
+              <p className="text-sm md:text-base text-foreground/90 leading-relaxed pl-6">
+                {overviewText}
+              </p>
+            </section>
+          )}
 
           {/* 2. Problem */}
-          <section className="space-y-2">
-            <div className="flex items-center gap-2 text-xs font-black uppercase tracking-widest text-muted-foreground">
-              <AlertCircle className="h-4 w-4 text-primary" aria-hidden="true" />
-              <h2>Problem</h2>
-            </div>
-            <p className="text-sm md:text-base text-foreground/90 leading-relaxed pl-6">
-              {problemText}
-            </p>
-          </section>
+          {isFilled(problemText) && (
+            <section className="space-y-2">
+              <div className="flex items-center gap-2 text-xs font-black uppercase tracking-widest text-muted-foreground">
+                <AlertCircle className="h-4 w-4 text-primary" aria-hidden="true" />
+                <h2>Problem</h2>
+              </div>
+              <p className="text-sm md:text-base text-foreground/90 leading-relaxed pl-6">
+                {problemText}
+              </p>
+            </section>
+          )}
 
           {/* 3. What I built */}
-          <section className="space-y-2">
-            <div className="flex items-center gap-2 text-xs font-black uppercase tracking-widest text-primary">
-              <Wrench className="h-4 w-4 text-primary" aria-hidden="true" />
-              <h2>What I built</h2>
-            </div>
-            <p className="text-sm md:text-base text-foreground/90 leading-relaxed pl-6">
-              {whatIBuiltText}
-            </p>
-          </section>
+          {isFilled(whatIBuiltText) && (
+            <section className="space-y-2">
+              <div className="flex items-center gap-2 text-xs font-black uppercase tracking-widest text-primary">
+                <Wrench className="h-4 w-4 text-primary" aria-hidden="true" />
+                <h2>What I built</h2>
+              </div>
+              <p className="text-sm md:text-base text-foreground/90 leading-relaxed pl-6">
+                {whatIBuiltText}
+              </p>
+            </section>
+          )}
 
           {/* 4. Result */}
-          <section className="space-y-2 bg-primary/5 border border-primary/20 rounded-xl p-5">
-            <div className="flex items-center gap-2 text-xs font-black uppercase tracking-widest text-emerald-500">
-              <TrendingUp className="h-4 w-4 text-emerald-500" aria-hidden="true" />
-              <h2>Result</h2>
-            </div>
-            <p className="text-sm md:text-base text-foreground font-semibold pl-6">
-              {resultText}
-            </p>
-          </section>
+          {isFilled(resultText) && (
+            <section className="space-y-2 bg-primary/5 border border-primary/20 rounded-xl p-5">
+              <div className="flex items-center gap-2 text-xs font-black uppercase tracking-widest text-emerald-500">
+                <TrendingUp className="h-4 w-4 text-emerald-500" aria-hidden="true" />
+                <h2>Result</h2>
+              </div>
+              <p className="text-sm md:text-base text-foreground font-semibold pl-6">
+                {resultText}
+              </p>
+            </section>
+          )}
 
           {/* 5. Stack */}
           {stackItems.length > 0 && (
@@ -621,7 +633,20 @@ export default async function ProjectDetailPage({ params }: PageProps) {
           )}
 
           {/* 6. Architecture diagram */}
-          {hasCustomDiagram ? (
+          {sanitizedSvg ? (
+            <section aria-labelledby="architecture-heading" className="pt-6 border-t border-border/40 space-y-4">
+              <div className="flex items-center gap-2">
+                <Layers className="h-4 w-4 text-primary" aria-hidden="true" />
+                <h2 id="architecture-heading" className="text-sm font-black uppercase tracking-wider text-primary">
+                  How the system is structured
+                </h2>
+              </div>
+              <div
+                className="w-full bg-secondary/20 dark:bg-black/30 border border-border/50 rounded-2xl p-4 md:p-6 overflow-x-auto"
+                dangerouslySetInnerHTML={{ __html: sanitizedSvg }}
+              />
+            </section>
+          ) : hasCustomDiagram ? (
             <StructuredArchitectureSvg diagram={project.architectureDiagram!} />
           ) : (
             details.showArchitectureDiagram && <ArchitectureDiagram />

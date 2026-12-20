@@ -3,6 +3,7 @@ import mongoose, { Schema, Document } from 'mongoose';
 export interface IStatItem {
   label: string;
   value: string;
+  visible?: boolean;
 }
 
 export interface IHomeHero extends Document {
@@ -38,13 +39,12 @@ const HomeHeroSchema: Schema = new Schema(
         {
           label: { type: String, required: true },
           value: { type: String, required: true },
+          visible: { type: Boolean, default: true },
         },
       ],
       default: [
-        { label: 'Post-launch Support', value: '30 Days' },
-        { label: 'Projects Built', value: '10+' },
-        { label: 'Certifications', value: '8+' },
-        { label: 'Tech Stack Entities', value: '15+' },
+        { label: 'Post-launch Support', value: '30 Days', visible: true },
+        { label: 'Full-Stack', value: 'Web & Mobile', visible: true },
       ],
     },
     isPublished: { type: Boolean, default: true },
@@ -52,8 +52,11 @@ const HomeHeroSchema: Schema = new Schema(
   },
   {
     timestamps: true,
+    strict: true,
     collection: 'home_hero',
   }
 );
+
+HomeHeroSchema.index({ isPublished: 1 });
 
 export default mongoose.models.HomeHero || mongoose.model<IHomeHero>('HomeHero', HomeHeroSchema);

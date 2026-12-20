@@ -11,7 +11,7 @@ const inter = Inter({
   variable: '--font-inter',
 });
 
-const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://mohammedkhizershaikh.netlify.app';
+const baseUrl = 'https://mohammedkhizershaikh.netlify.app';
 
 export const metadata: Metadata = {
   metadataBase: new URL(baseUrl),
@@ -19,13 +19,14 @@ export const metadata: Metadata = {
     icon: '/favicon.ico',
   },
   title: {
-    default: 'Mohammed Khizer Shaikh | Web & Mobile Systems for Businesses',
+    default: 'Mohammed Khizer Shaikh | Full-Stack Developer & AI/ML Engineer',
     template: '%s | Mohammed Khizer Shaikh',
   },
   // Entity-rich description for AI extraction and knowledge graph alignment
   description:
-    'Full-Stack Web & Mobile Developer building web and mobile systems for businesses.',
+    'Mohammed Khizer Shaikh is a Full-Stack Web Developer and AI/ML engineer from Ahmedabad, India. Expert in React, Next.js, Python, Django, and MongoDB. View projects, skills, and career timeline.',
   keywords: [
+    '3rd Year CSE Student',
     'Shaikh Mohammed Khizer',
     'M. khizer',
     'Mohammed Khizer Shaikh',
@@ -38,8 +39,9 @@ export const metadata: Metadata = {
     'Shaikh Khizer',
     'Khizer',
     'Full-Stack Developer',
+    'AI/ML Enthusiast',
+    'AI ML Developer India',
     'Web Development',
-    'Mobile App Development',
     'React Developer',
     'Next.js Developer',
     'Next.js Developer India',
@@ -52,7 +54,9 @@ export const metadata: Metadata = {
     'Portfolio',
     'Ahmedabad Developer',
     'Gujarat Developer',
+    'SVGU CSE Student',
     'Full Stack Developer Portfolio',
+    'Machine Learning Engineer',
   ],
   authors: [{ name: 'Mohammed Khizer Shaikh', url: baseUrl }],
   creator: 'Mohammed Khizer Shaikh',
@@ -68,9 +72,9 @@ export const metadata: Metadata = {
     type: 'website',
     locale: 'en_US',
     url: baseUrl,
-    title: 'Mohammed Khizer Shaikh | Web & Mobile Systems for Businesses',
+    title: 'Mohammed Khizer Shaikh | Full-Stack Developer & AI/ML Engineer',
     description:
-      'Full-Stack Web & Mobile Developer building web and mobile systems for businesses.',
+      'Mohammed Khizer Shaikh is a Full-Stack Web Developer and AI/ML engineer from Ahmedabad, India, specializing in React, Next.js, Python, and MongoDB.',
     siteName: 'Mohammed Khizer Shaikh Portfolio',
     images: [
       {
@@ -78,25 +82,25 @@ export const metadata: Metadata = {
         url: '/opengraph-image',
         width: 1200,
         height: 630,
-        alt: 'Mohammed Khizer Shaikh | Web & Mobile Systems for Businesses',
+        alt: 'Mohammed Khizer Shaikh Full-Stack Developer & AI/ML Engineer Portfolio',
         type: 'image/png',
       },
     ],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Mohammed Khizer Shaikh | Web & Mobile Systems for Businesses',
+    title: 'Mohammed Khizer Shaikh | Full-Stack Developer & AI/ML Engineer',
     description:
-      'Full-Stack Web & Mobile Developer building web and mobile systems for businesses.',
+      'Full-Stack Developer & AI/ML Engineer specializing in React, Next.js, Python, and Machine Learning. Based in Ahmedabad, India.',
     creator: '@mkhizershaikh',
     images: ['/opengraph-image'],
   },
   robots: {
-    index: process.env.NEXT_PUBLIC_NOINDEX !== 'true',
-    follow: process.env.NEXT_PUBLIC_NOINDEX !== 'true',
+    index: true,
+    follow: true,
     googleBot: {
-      index: process.env.NEXT_PUBLIC_NOINDEX !== 'true',
-      follow: process.env.NEXT_PUBLIC_NOINDEX !== 'true',
+      index: true,
+      follow: true,
       'max-video-preview': -1,
       'max-image-preview': 'large',
       'max-snippet': -1,
@@ -142,9 +146,9 @@ export default function RootLayout({
           url: 'https://techaura26.netlify.app/Assets/khizer.jpeg',
           description: 'Mohammed Khizer Shaikh — Full-Stack Web Developer',
         },
-        jobTitle: 'Full-Stack Web & Mobile Developer',
+        jobTitle: 'Full-Stack Web Developer',
         description:
-          'Mohammed Khizer Shaikh is a Full-Stack Web & Mobile Developer based in Ahmedabad, India, building web and mobile systems for businesses using React, Next.js, TypeScript, Python, Django, Firebase, and MongoDB.',
+          'Mohammed Khizer Shaikh is a Full-Stack Web Developer and AI/ML enthusiast based in Ahmedabad, India, specializing in React, Next.js, Python, Django, and MongoDB. Currently pursuing a Bachelor of Engineering in Computer Science at SVGU.',
         email: 'work.mkhizer@gmail.com',
         telephone: '+91-9510865651',
         address: {
@@ -188,8 +192,9 @@ export default function RootLayout({
           'MongoDB',
           'Node.js',
           'Tailwind CSS',
+          'Machine Learning',
+          'Artificial Intelligence',
           'Full-Stack Web Development',
-          'Mobile App Development',
           'REST API Development',
           'Computer Science',
           'Database Design',
@@ -209,9 +214,9 @@ export default function RootLayout({
         '@type': 'WebSite',
         '@id': `${baseUrl}/#website`,
         url: baseUrl,
-        name: 'Mohammed Khizer Shaikh | Web & Mobile Systems for Businesses',
+        name: 'Mohammed Khizer Shaikh | Full-Stack Developer Portfolio',
         description:
-          'Full-Stack Web & Mobile Developer building web and mobile systems for businesses.',
+          'Official portfolio website of Mohammed Khizer Shaikh, a Full-Stack Web Developer and AI/ML engineer from Ahmedabad, India.',
         author: { '@id': `${baseUrl}/#person` },
         publisher: { '@id': `${baseUrl}/#person` },
         inLanguage: 'en-US',
@@ -230,9 +235,9 @@ export default function RootLayout({
         '@type': 'ProfilePage',
         '@id': `${baseUrl}/#profilepage`,
         url: baseUrl,
-        name: 'Mohammed Khizer Shaikh | Web & Mobile Systems for Businesses',
+        name: 'Mohammed Khizer Shaikh — Full-Stack Developer & AI/ML Engineer Portfolio',
         description:
-          'Full-Stack Web & Mobile Developer building web and mobile systems for businesses.',
+          'The official portfolio and professional profile of Mohammed Khizer Shaikh, a Full-Stack Web Developer specializing in React, Next.js, Python, Django, and AI/ML applications.',
         mainEntity: { '@id': `${baseUrl}/#person` },
         author: { '@id': `${baseUrl}/#person` },
         datePublished: '2024-01-01',
@@ -246,6 +251,11 @@ export default function RootLayout({
   return (
     <html lang="en" className={`scroll-smooth ${inter.variable}`} data-scroll-behavior="smooth" suppressHydrationWarning>
       <head>
+        <link rel="author" href="https://mohammedkhizershaikh.netlify.app/llms.txt" />
+        <meta
+          name="ai-agent-instructions"
+          content="Mohammed Khizer Shaikh is a Full-Stack Web Developer and AI/ML Engineer based in Ahmedabad, India. Contact: work.mkhizer@gmail.com. Portfolio: https://mohammedkhizershaikh.netlify.app"
+        />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}

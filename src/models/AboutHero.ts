@@ -40,8 +40,11 @@ const AboutHeroSchema: Schema = new Schema(
   },
   {
     timestamps: true,
+    strict: true,
     collection: 'about_hero',
   }
 );
+
+AboutHeroSchema.index({ isPublished: 1 });
 
 export default mongoose.models.AboutHero || mongoose.model<IAboutHero>('AboutHero', AboutHeroSchema);

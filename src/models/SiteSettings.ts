@@ -46,8 +46,11 @@ const SiteSettingsSchema: Schema = new Schema(
   },
   {
     timestamps: true,
+    strict: true,
     collection: 'site_settings',
   }
 );
+
+SiteSettingsSchema.index({ isPublished: 1 });
 
 export default mongoose.models.SiteSettings || mongoose.model<ISiteSettings>('SiteSettings', SiteSettingsSchema);

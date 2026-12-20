@@ -2,6 +2,9 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useForm, useFieldArray } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,7 +12,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
-import { saveHowIWorkAction } from "@/actions/cms";
+import { useUnsavedChangesWarning } from "@/hooks/use-unsaved-warning";
+import { HowIWorkSchema } from "@/lib/validations/cms";
 import {
   Loader2,
   Plus,
@@ -19,37 +23,55 @@ import {
   ListOrdered,
   ArrowUp,
   ArrowDown,
+  GripVertical,
 } from "lucide-react";
 
-interface StepItem {
-  stepNumber: string;
-  title: string;
-  description: string;
-  order: number;
-  isPublished?: boolean;
-}
+type HowIWorkFormValues = z.infer<typeof HowIWorkSchema>;
 
 export default function HowIWorkAdmin() {
   const { toast } = useToast();
   const [loading, setLoading] = React.useState(true);
-  const [saving, setSaving] = React.useState(false);
-  const [hasUnsavedChanges, setHasUnsavedChanges] = React.useState(false);
+  const [dragIndex, setDragIndex] = React.useState<number | null>(null);
 
-  const [steps, setSteps] = React.useState<StepItem[]>([]);
-  const [communicationLine, setCommunicationLine] = React.useState("");
-  const [isPublished, setIsPublished] = React.useState(true);
+  const form = useForm<HowIWorkFormValues>({
+    resolver: zodResolver(HowIWorkSchema),
+    defaultValues: {
+      steps: [],
+      communicationLine: "",
+      isPublished: true,
+    },
+  });
+
+  const { fields, append, remove, move } = useFieldArray({
+    control: form.control,
+    name: "steps",
+  });
+
+  const { isDirty, isSubmitting, errors } = form.formState;
+  useUnsavedChangesWarning(isDirty);
 
   React.useEffect(() => {
     async function loadData() {
       try {
         const res = await fetch("/api/admin/cms/how-i-work");
         const json = await res.json();
-        if (json.data) {
-          const d = json.data;
-          setSteps(d.steps || []);
-          setCommunicationLine(d.communicationLine || "");
-          setIsPublished(d.isPublished !== false);
+        if (!res.ok || !json.success) {
+          throw new Error(json.error || "Failed to load How I Work");
         }
+        const d = json.data;
+        form.reset({
+          steps: Array.isArray(d.steps)
+            ? d.steps.map((s: any, idx: number) => ({
+                stepNumber: s.stepNumber || String(idx + 1).padStart(2, "0"),
+                title: s.title || "",
+                description: s.description || "",
+                order: s.order ?? idx + 1,
+                isPublished: s.isPublished !== false,
+              }))
+            : [],
+          communicationLine: d.communicationLine || "",
+          isPublished: d.isPublished !== false,
+        });
       } catch (err: any) {
         toast({
           variant: "destructive",
@@ -61,82 +83,45 @@ export default function HowIWorkAdmin() {
       }
     }
     loadData();
-  }, [toast]);
+  }, [form, toast]);
 
-  const handleStepChange = (
-    index: number,
-    field: "stepNumber" | "title" | "description",
-    val: string
-  ) => {
-    setHasUnsavedChanges(true);
-    setSteps((prev) => {
-      const copy = [...prev];
-      copy[index] = { ...copy[index], [field]: val };
-      return copy;
-    });
+  const handleMove = (fromIdx: number, toIdx: number) => {
+    if (toIdx < 0 || toIdx >= fields.length || fromIdx === toIdx) return;
+    move(fromIdx, toIdx);
+    const current = form.getValues("steps");
+    current.forEach((_, i) => form.setValue(`steps.${i}.order`, i + 1, { shouldDirty: true }));
   };
 
-  const addStep = () => {
-    setHasUnsavedChanges(true);
-    const nextNum = (steps.length + 1).toString().padStart(2, "0");
-    setSteps((prev) => [
-      ...prev,
-      {
-        stepNumber: nextNum,
-        title: "Step Title",
-        description: "Clear explanation of what happens in this step.",
-        order: prev.length + 1,
-        isPublished: true,
-      },
-    ]);
-  };
-
-  const removeStep = (index: number) => {
-    setHasUnsavedChanges(true);
-    setSteps((prev) => prev.filter((_, i) => i !== index));
-  };
-
-  const moveStep = (index: number, direction: "up" | "down") => {
-    const target = direction === "up" ? index - 1 : index + 1;
-    if (target < 0 || target >= steps.length) return;
-    setHasUnsavedChanges(true);
-    setSteps((prev) => {
-      const copy = [...prev];
-      const [moved] = copy.splice(index, 1);
-      copy.splice(target, 0, moved);
-      return copy.map((s, idx) => ({ ...s, order: idx + 1 }));
-    });
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSaving(true);
+  const onSubmit = async (values: HowIWorkFormValues) => {
     try {
-      await saveHowIWorkAction({
-        steps: steps.map((s, idx) => ({
-          stepNumber: s.stepNumber || `0${idx + 1}`,
-          title: s.title,
-          description: s.description,
-          order: s.order ?? idx + 1,
-          isPublished: s.isPublished !== false,
+      const payload = {
+        ...values,
+        steps: values.steps.map((s, idx) => ({
+          ...s,
+          stepNumber: s.stepNumber || String(idx + 1).padStart(2, "0"),
+          order: idx + 1,
         })),
-        communicationLine,
-        isPublished,
+      };
+      const res = await fetch("/api/admin/cms/how-i-work", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
       });
-
-      setHasUnsavedChanges(false);
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || "Failed to save How I Work");
+      }
+      form.reset(payload);
       toast({
-        title: "Process Section Saved",
-        description: "How I Work steps and communication line updated successfully.",
+        title: "Process Steps Saved",
+        description: "How I Work section has been updated and revalidated.",
       });
     } catch (err: any) {
       toast({
         variant: "destructive",
         title: "Update Failed",
-        description: err.message || "Failed to save process steps.",
+        description: err.message || "Failed to save How I Work.",
       });
-    } finally {
-      setSaving(false);
     }
   };
 
@@ -157,10 +142,11 @@ export default function HowIWorkAdmin() {
             How I Work (Process)
           </h1>
           <p className="text-sm text-muted-foreground mt-1">
-            4-step workflow explaining your discovery, quote, demo, and 30-day launch support.
+            Drag to reorder process steps, toggle visibility, and update your communication guarantee.
           </p>
         </div>
         <div className="flex items-center gap-3">
+          {isDirty && <span className="text-xs font-medium text-amber-500">Unsaved changes</span>}
           <Button variant="outline" size="sm" asChild className="gap-1.5 border-border">
             <Link href="/#process" target="_blank">
               <ExternalLink className="w-4 h-4" />
@@ -168,150 +154,150 @@ export default function HowIWorkAdmin() {
             </Link>
           </Button>
           <Button
-            onClick={handleSubmit}
-            disabled={saving}
+            onClick={form.handleSubmit(onSubmit)}
+            disabled={isSubmitting}
             size="sm"
             className="gap-1.5 bg-primary hover:bg-primary/90 text-primary-foreground font-medium"
           >
-            {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-            Save Changes
+            {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+            {isSubmitting ? "Saving..." : "Save Changes"}
           </Button>
         </div>
       </div>
 
-      {hasUnsavedChanges && (
-        <div className="px-4 py-2 rounded-lg bg-primary/10 border border-primary/30 text-primary text-xs flex items-center justify-between">
-          <span>You have unsaved changes in this form.</span>
-          <span className="font-semibold underline cursor-pointer" onClick={handleSubmit}>
-            Save now
-          </span>
-        </div>
-      )}
-
-      <form onSubmit={handleSubmit} className="space-y-6">
-        <Card className="glass border-border/80">
+      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+        <Card className="border-border/60 shadow-sm">
           <CardHeader>
-            <div className="flex items-center justify-between">
-              <div>
-                <CardTitle className="text-lg">Section Header & Guarantee</CardTitle>
-                <CardDescription>Configure communication line and visibility</CardDescription>
-              </div>
-              <div className="flex items-center gap-2">
-                <Label htmlFor="process-published" className="text-xs text-muted-foreground">
-                  {isPublished ? "Published" : "Draft / Hidden"}
-                </Label>
-                <Switch
-                  id="process-published"
-                  checked={isPublished}
-                  onCheckedChange={(checked) => {
-                    setIsPublished(checked);
-                    setHasUnsavedChanges(true);
-                  }}
-                />
-              </div>
-            </div>
+            <CardTitle className="text-lg">Process Settings</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="comm-line">Communication & Guarantee Line</Label>
-              <Input
-                id="comm-line"
-                value={communicationLine}
-                onChange={(e) => {
-                  setCommunicationLine(e.target.value);
-                  setHasUnsavedChanges(true);
-                }}
-                placeholder="One point of contact, WhatsApp/email updates, weekly demo call."
-                required
+              <Label htmlFor="communicationLine">Communication &amp; Guarantee Line</Label>
+              <Input id="communicationLine" {...form.register("communicationLine")} />
+              {errors.communicationLine && (
+                <p className="text-xs text-destructive">{errors.communicationLine.message}</p>
+              )}
+            </div>
+            <div className="flex items-center justify-between rounded-xl border border-border/60 p-4 bg-secondary/10">
+              <div>
+                <Label htmlFor="isPublished" className="text-sm font-medium">Published on Home Page</Label>
+                <p className="text-xs text-muted-foreground">Control visibility of the entire process section.</p>
+              </div>
+              <Switch
+                id="isPublished"
+                checked={form.watch("isPublished")}
+                onCheckedChange={(v) => form.setValue("isPublished", v, { shouldDirty: true })}
               />
             </div>
           </CardContent>
         </Card>
 
-        <Card className="glass border-border/80">
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <div>
-                <CardTitle className="text-lg">Workflow Steps</CardTitle>
-                <CardDescription>Step-by-step milestones presented to prospective clients</CardDescription>
-              </div>
-              <Button type="button" variant="outline" size="sm" onClick={addStep} className="gap-1.5 border-primary/30">
-                <Plus className="w-4 h-4 text-primary" />
-                Add Step
-              </Button>
+        <Card className="border-border/60 shadow-sm">
+          <CardHeader className="flex flex-row items-center justify-between">
+            <div>
+              <CardTitle className="text-lg">Process Steps</CardTitle>
+              <CardDescription>Drag the grip handle or use arrows to reorder.</CardDescription>
             </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() =>
+                append({
+                  stepNumber: String(fields.length + 1).padStart(2, "0"),
+                  title: "New Process Step",
+                  description: "Describe what happens during this step.",
+                  order: fields.length + 1,
+                  isPublished: true,
+                })
+              }
+              className="gap-1.5"
+            >
+              <Plus className="w-4 h-4" />
+              Add Step
+            </Button>
           </CardHeader>
           <CardContent className="space-y-4">
-            {steps.map((step, idx) => (
-              <div
-                key={idx}
-                className="p-4 rounded-xl border border-border/70 bg-secondary/10 space-y-3"
-              >
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2">
-                    <span className="w-8 h-8 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center font-bold text-sm text-primary">
-                      {step.stepNumber}
-                    </span>
-                    <Input
-                      value={step.stepNumber}
-                      onChange={(e) => handleStepChange(idx, "stepNumber", e.target.value)}
-                      placeholder="01"
-                      className="w-16 text-center font-mono text-xs"
-                      required
-                    />
-                  </div>
-
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      disabled={idx === 0}
-                      onClick={() => moveStep(idx, "up")}
-                      className="p-1.5 text-muted-foreground hover:text-primary disabled:opacity-30"
-                    >
-                      <ArrowUp className="w-4 h-4" />
-                    </button>
-                    <button
-                      type="button"
-                      disabled={idx === steps.length - 1}
-                      onClick={() => moveStep(idx, "down")}
-                      className="p-1.5 text-muted-foreground hover:text-primary disabled:opacity-30"
-                    >
-                      <ArrowDown className="w-4 h-4" />
-                    </button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => removeStep(idx)}
-                      className="text-muted-foreground hover:text-destructive h-8 w-8 ml-2"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </Button>
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <Label>Step Title</Label>
-                  <Input
-                    value={step.title}
-                    onChange={(e) => handleStepChange(idx, "title", e.target.value)}
-                    placeholder="e.g. Discovery call: understand your needs and goals"
-                    required
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <Label>Description</Label>
-                  <Textarea
-                    value={step.description}
-                    onChange={(e) => handleStepChange(idx, "description", e.target.value)}
-                    placeholder="Describe this step..."
-                    rows={2}
-                    required
-                  />
-                </div>
+            {fields.length === 0 ? (
+              <div className="text-center py-10 text-sm text-muted-foreground border border-dashed rounded-xl">
+                No process steps yet. Click &ldquo;Add Step&rdquo; to create one.
               </div>
-            ))}
+            ) : (
+              fields.map((field, index) => (
+                <div
+                  key={field.id}
+                  draggable
+                  onDragStart={() => setDragIndex(index)}
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={() => {
+                    if (dragIndex !== null && dragIndex !== index) {
+                      handleMove(dragIndex, index);
+                    }
+                    setDragIndex(null);
+                  }}
+                  className="p-4 rounded-xl border border-border/60 bg-secondary/10 space-y-3"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <GripVertical className="w-4 h-4 text-muted-foreground cursor-grab" />
+                      <span className="text-xs font-bold uppercase tracking-wider text-primary">
+                        Step {index + 1}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Switch
+                        checked={form.watch(`steps.${index}.isPublished`) !== false}
+                        onCheckedChange={(v) =>
+                          form.setValue(`steps.${index}.isPublished`, v, { shouldDirty: true })
+                        }
+                      />
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        disabled={index === 0}
+                        onClick={() => handleMove(index, index - 1)}
+                      >
+                        <ArrowUp className="w-4 h-4" />
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        disabled={index === fields.length - 1}
+                        onClick={() => handleMove(index, index + 1)}
+                      >
+                        <ArrowDown className="w-4 h-4" />
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        disabled={fields.length <= 1}
+                        onClick={() => remove(index)}
+                        className="text-destructive hover:bg-destructive/10"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </Button>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                    <div className="sm:col-span-2 space-y-1">
+                      <Label className="text-xs">Number</Label>
+                      <Input {...form.register(`steps.${index}.stepNumber`)} />
+                    </div>
+                    <div className="sm:col-span-10 space-y-1">
+                      <Label className="text-xs">Title</Label>
+                      <Input {...form.register(`steps.${index}.title`)} />
+                    </div>
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs">Description</Label>
+                    <Textarea rows={2} {...form.register(`steps.${index}.description`)} />
+                  </div>
+                </div>
+              ))
+            )}
           </CardContent>
         </Card>
       </form>

@@ -2,53 +2,74 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useForm, useFieldArray } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
-import { saveHomeHeroAction } from "@/actions/cms";
+import { useUnsavedChangesWarning } from "@/hooks/use-unsaved-warning";
+import { HomeHeroSchema } from "@/lib/validations/cms";
 import { Loader2, Plus, Trash2, ExternalLink, Save, Sparkles } from "lucide-react";
 
-interface StatItem {
-  label: string;
-  value: string;
-}
+type HomeHeroFormValues = z.infer<typeof HomeHeroSchema>;
 
 export default function HomeHeroAdmin() {
   const { toast } = useToast();
   const [loading, setLoading] = React.useState(true);
-  const [saving, setSaving] = React.useState(false);
-  const [hasUnsavedChanges, setHasUnsavedChanges] = React.useState(false);
 
-  const [tagline, setTagline] = React.useState("");
-  const [subtitle, setSubtitle] = React.useState("");
-  const [primaryButtonText, setPrimaryButtonText] = React.useState("");
-  const [primaryButtonUrl, setPrimaryButtonUrl] = React.useState("");
-  const [secondaryButtonText, setSecondaryButtonText] = React.useState("");
-  const [secondaryButtonUrl, setSecondaryButtonUrl] = React.useState("");
-  const [cvDownloadUrl, setCvDownloadUrl] = React.useState("");
-  const [stats, setStats] = React.useState<StatItem[]>([]);
-  const [isPublished, setIsPublished] = React.useState(true);
+  const form = useForm<HomeHeroFormValues>({
+    resolver: zodResolver(HomeHeroSchema),
+    defaultValues: {
+      tagline: "",
+      subtitle: "",
+      primaryButtonText: "",
+      primaryButtonUrl: "",
+      secondaryButtonText: "",
+      secondaryButtonUrl: "",
+      cvDownloadUrl: "",
+      stats: [{ label: "Post-launch Support", value: "30 Days", visible: true }],
+      isPublished: true,
+    },
+  });
+
+  const { fields, append, remove } = useFieldArray({
+    control: form.control,
+    name: "stats",
+  });
+
+  const { isDirty, isSubmitting, errors } = form.formState;
+  useUnsavedChangesWarning(isDirty);
 
   React.useEffect(() => {
     async function loadData() {
       try {
         const res = await fetch("/api/admin/cms/home-hero");
         const json = await res.json();
-        if (json.data) {
-          const d = json.data;
-          setTagline(d.tagline || "");
-          setSubtitle(d.subtitle || "");
-          setPrimaryButtonText(d.primaryButtonText || "");
-          setPrimaryButtonUrl(d.primaryButtonUrl || "");
-          setSecondaryButtonText(d.secondaryButtonText || "");
-          setSecondaryButtonUrl(d.secondaryButtonUrl || "");
-          setCvDownloadUrl(d.cvDownloadUrl || "");
-          setStats(d.stats || []);
-          setIsPublished(d.isPublished !== false);
+        if (!res.ok || !json.success) {
+          throw new Error(json.error || "Failed to load Home Hero");
         }
+        const d = json.data;
+        form.reset({
+          tagline: d.tagline || "",
+          subtitle: d.subtitle || "",
+          primaryButtonText: d.primaryButtonText || "",
+          primaryButtonUrl: d.primaryButtonUrl || "",
+          secondaryButtonText: d.secondaryButtonText || "",
+          secondaryButtonUrl: d.secondaryButtonUrl || "",
+          cvDownloadUrl: d.cvDownloadUrl || "",
+          stats: Array.isArray(d.stats) && d.stats.length
+            ? d.stats.map((s: any) => ({
+                label: s.label || "",
+                value: s.value || "",
+                visible: s.visible !== false,
+              }))
+            : [{ label: "Post-launch Support", value: "30 Days", visible: true }],
+          isPublished: d.isPublished !== false,
+        });
       } catch (err: any) {
         toast({
           variant: "destructive",
@@ -60,44 +81,20 @@ export default function HomeHeroAdmin() {
       }
     }
     loadData();
-  }, [toast]);
+  }, [form, toast]);
 
-  const handleStatChange = (index: number, field: "label" | "value", value: string) => {
-    setHasUnsavedChanges(true);
-    setStats((prev) => {
-      const copy = [...prev];
-      copy[index] = { ...copy[index], [field]: value };
-      return copy;
-    });
-  };
-
-  const addStat = () => {
-    setHasUnsavedChanges(true);
-    setStats((prev) => [...prev, { label: "Metric Label", value: "10+" }]);
-  };
-
-  const removeStat = (index: number) => {
-    setHasUnsavedChanges(true);
-    setStats((prev) => prev.filter((_, i) => i !== index));
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSaving(true);
+  const onSubmit = async (values: HomeHeroFormValues) => {
     try {
-      await saveHomeHeroAction({
-        tagline,
-        subtitle,
-        primaryButtonText,
-        primaryButtonUrl,
-        secondaryButtonText,
-        secondaryButtonUrl,
-        cvDownloadUrl,
-        stats,
-        isPublished,
+      const res = await fetch("/api/admin/cms/home-hero", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(values),
       });
-
-      setHasUnsavedChanges(false);
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || "Failed to save Home Hero");
+      }
+      form.reset(values);
       toast({
         title: "Home Hero Updated",
         description: "Public home page has been revalidated with updated content.",
@@ -108,8 +105,6 @@ export default function HomeHeroAdmin() {
         title: "Update Failed",
         description: err.message || "Failed to save Home Hero.",
       });
-    } finally {
-      setSaving(false);
     }
   };
 
@@ -127,13 +122,16 @@ export default function HomeHeroAdmin() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
             <Sparkles className="w-6 h-6 text-primary" />
-            Home Hero Section
+            Home Hero Settings
           </h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Manage the primary hero area, value proposition, action buttons, and proof stats.
+            Manage the primary hero banner, action buttons, CV link, and key metrics row.
           </p>
         </div>
         <div className="flex items-center gap-3">
+          {isDirty && (
+            <span className="text-xs font-medium text-amber-500">Unsaved changes</span>
+          )}
           <Button variant="outline" size="sm" asChild className="gap-1.5 border-border">
             <Link href="/" target="_blank">
               <ExternalLink className="w-4 h-4" />
@@ -141,202 +139,134 @@ export default function HomeHeroAdmin() {
             </Link>
           </Button>
           <Button
-            onClick={handleSubmit}
-            disabled={saving}
+            onClick={form.handleSubmit(onSubmit)}
+            disabled={isSubmitting}
             size="sm"
             className="gap-1.5 bg-primary hover:bg-primary/90 text-primary-foreground font-medium"
           >
-            {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-            Save Changes
+            {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+            {isSubmitting ? "Saving..." : "Save Changes"}
           </Button>
         </div>
       </div>
 
-      {hasUnsavedChanges && (
-        <div className="px-4 py-2 rounded-lg bg-primary/10 border border-primary/30 text-primary text-xs flex items-center justify-between">
-          <span>You have unsaved changes in this form.</span>
-          <span className="font-semibold underline cursor-pointer" onClick={handleSubmit}>
-            Save now
-          </span>
-        </div>
-      )}
-
-      <form onSubmit={handleSubmit} className="space-y-6">
-        <Card className="glass border-border/80">
+      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+        <Card className="border-border/60 shadow-sm">
           <CardHeader>
-            <div className="flex items-center justify-between">
-              <div>
-                <CardTitle className="text-lg">Hero Copy & Status</CardTitle>
-                <CardDescription>Primary headline, tag and visibility toggle</CardDescription>
-              </div>
-              <div className="flex items-center gap-2">
-                <Label htmlFor="published-toggle" className="text-xs text-muted-foreground">
-                  {isPublished ? "Published" : "Draft / Hidden"}
-                </Label>
-                <Switch
-                  id="published-toggle"
-                  checked={isPublished}
-                  onCheckedChange={(checked) => {
-                    setIsPublished(checked);
-                    setHasUnsavedChanges(true);
-                  }}
-                />
-              </div>
-            </div>
+            <CardTitle className="text-lg">Headline &amp; Messaging</CardTitle>
+            <CardDescription>Displayed at the top of the home page.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="tagline">Tagline (Pill / Small Header)</Label>
-              <Input
-                id="tagline"
-                value={tagline}
-                onChange={(e) => {
-                  setTagline(e.target.value);
-                  setHasUnsavedChanges(true);
-                }}
-                placeholder="Welcome to my space"
-                required
-              />
+              <Label htmlFor="tagline">Eyebrow Tagline</Label>
+              <Input id="tagline" {...form.register("tagline")} placeholder="Welcome to my space" />
+              {errors.tagline && <p className="text-xs text-destructive">{errors.tagline.message}</p>}
             </div>
+
             <div className="space-y-2">
-              <Label htmlFor="subtitle">Subtitle / Primary Role</Label>
-              <Input
-                id="subtitle"
-                value={subtitle}
-                onChange={(e) => {
-                  setSubtitle(e.target.value);
-                  setHasUnsavedChanges(true);
-                }}
-                placeholder="Full-Stack Web & Mobile Developer"
-                required
+              <Label htmlFor="subtitle">Subtitle / Role</Label>
+              <Input id="subtitle" {...form.register("subtitle")} placeholder="Full-Stack Web & Mobile Developer" />
+              {errors.subtitle && <p className="text-xs text-destructive">{errors.subtitle.message}</p>}
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="cvDownloadUrl">CV Download Link (Optional)</Label>
+              <Input id="cvDownloadUrl" {...form.register("cvDownloadUrl")} placeholder="https://..." />
+              {errors.cvDownloadUrl && <p className="text-xs text-destructive">{errors.cvDownloadUrl.message}</p>}
+            </div>
+
+            <div className="flex items-center justify-between rounded-xl border border-border/60 p-4 bg-secondary/10">
+              <div>
+                <Label htmlFor="isPublished" className="text-sm font-medium">Published on Home Page</Label>
+                <p className="text-xs text-muted-foreground">When disabled, public site falls back to static defaults.</p>
+              </div>
+              <Switch
+                id="isPublished"
+                checked={form.watch("isPublished")}
+                onCheckedChange={(v) => form.setValue("isPublished", v, { shouldDirty: true })}
               />
             </div>
           </CardContent>
         </Card>
 
-        <Card className="glass border-border/80">
+        <Card className="border-border/60 shadow-sm">
           <CardHeader>
-            <CardTitle className="text-lg">Call to Action Buttons</CardTitle>
-            <CardDescription>Configure primary audit CTA, secondary project link, and CV download</CardDescription>
+            <CardTitle className="text-lg">Call-to-Action Buttons</CardTitle>
           </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="primaryBtnText">Primary Button Text</Label>
-                <Input
-                  id="primaryBtnText"
-                  value={primaryButtonText}
-                  onChange={(e) => {
-                    setPrimaryButtonText(e.target.value);
-                    setHasUnsavedChanges(true);
-                  }}
-                  placeholder="Discuss your project"
-                  required
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="primaryBtnUrl">Primary Button Target URL</Label>
-                <Input
-                  id="primaryBtnUrl"
-                  value={primaryButtonUrl}
-                  onChange={(e) => {
-                    setPrimaryButtonUrl(e.target.value);
-                    setHasUnsavedChanges(true);
-                  }}
-                  placeholder="/contact"
-                  required
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="secBtnText">Secondary Button Text</Label>
-                <Input
-                  id="secBtnText"
-                  value={secondaryButtonText}
-                  onChange={(e) => {
-                    setSecondaryButtonText(e.target.value);
-                    setHasUnsavedChanges(true);
-                  }}
-                  placeholder="View Projects"
-                  required
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="secBtnUrl">Secondary Button Target URL</Label>
-                <Input
-                  id="secBtnUrl"
-                  value={secondaryButtonUrl}
-                  onChange={(e) => {
-                    setSecondaryButtonUrl(e.target.value);
-                    setHasUnsavedChanges(true);
-                  }}
-                  placeholder="/projects"
-                  required
-                />
-              </div>
-            </div>
-
+          <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label htmlFor="cvUrl">CV / Resume File URL</Label>
-              <Input
-                id="cvUrl"
-                value={cvDownloadUrl}
-                onChange={(e) => {
-                  setCvDownloadUrl(e.target.value);
-                  setHasUnsavedChanges(true);
-                }}
-                placeholder="https://.../resume.pdf"
-              />
+              <Label htmlFor="primaryButtonText">Primary Button Label</Label>
+              <Input id="primaryButtonText" {...form.register("primaryButtonText")} />
+              {errors.primaryButtonText && <p className="text-xs text-destructive">{errors.primaryButtonText.message}</p>}
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="primaryButtonUrl">Primary Button Link</Label>
+              <Input id="primaryButtonUrl" {...form.register("primaryButtonUrl")} />
+              {errors.primaryButtonUrl && <p className="text-xs text-destructive">{errors.primaryButtonUrl.message}</p>}
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="secondaryButtonText">Secondary Button Label</Label>
+              <Input id="secondaryButtonText" {...form.register("secondaryButtonText")} />
+              {errors.secondaryButtonText && <p className="text-xs text-destructive">{errors.secondaryButtonText.message}</p>}
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="secondaryButtonUrl">Secondary Button Link</Label>
+              <Input id="secondaryButtonUrl" {...form.register("secondaryButtonUrl")} />
+              {errors.secondaryButtonUrl && <p className="text-xs text-destructive">{errors.secondaryButtonUrl.message}</p>}
             </div>
           </CardContent>
         </Card>
 
-        <Card className="glass border-border/80">
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <div>
-                <CardTitle className="text-lg">Stats & Proof Row</CardTitle>
-                <CardDescription>Repeatable metric cards displayed underneath the hero</CardDescription>
-              </div>
-              <Button type="button" variant="outline" size="sm" onClick={addStat} className="gap-1.5 border-primary/30">
-                <Plus className="w-4 h-4 text-primary" />
-                Add Stat
-              </Button>
+        <Card className="border-border/60 shadow-sm">
+          <CardHeader className="flex flex-row items-center justify-between">
+            <div>
+              <CardTitle className="text-lg">Metrics / Stats Row</CardTitle>
+              <CardDescription>Toggle visibility or edit labels and values.</CardDescription>
             </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => append({ label: "Metric Label", value: "10+", visible: true })}
+              className="gap-1.5"
+            >
+              <Plus className="w-4 h-4" />
+              Add Stat
+            </Button>
           </CardHeader>
           <CardContent className="space-y-3">
-            {stats.map((stat, idx) => (
-              <div key={idx} className="flex items-center gap-3 p-3 rounded-lg border border-border/60 bg-secondary/10">
-                <div className="w-1/3">
-                  <Input
-                    value={stat.value}
-                    onChange={(e) => handleStatChange(idx, "value", e.target.value)}
-                    placeholder="Value (e.g. 30 Days)"
-                    className="font-bold text-primary"
-                    required
-                  />
+            {fields.map((field, index) => (
+              <div key={field.id} className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center p-3 rounded-xl border border-border/50 bg-secondary/10">
+                <div className="sm:col-span-4 space-y-1">
+                  <Label className="text-xs">Value</Label>
+                  <Input {...form.register(`stats.${index}.value`)} placeholder="30 Days" />
                 </div>
-                <div className="flex-1">
-                  <Input
-                    value={stat.label}
-                    onChange={(e) => handleStatChange(idx, "label", e.target.value)}
-                    placeholder="Label (e.g. Post-launch Support)"
-                    required
-                  />
+                <div className="sm:col-span-5 space-y-1">
+                  <Label className="text-xs">Label</Label>
+                  <Input {...form.register(`stats.${index}.label`)} placeholder="Post-launch Support" />
                 </div>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => removeStat(idx)}
-                  className="text-muted-foreground hover:text-destructive shrink-0"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </Button>
+                <div className="sm:col-span-2 flex items-center gap-2 pt-5">
+                  <Switch
+                    checked={form.watch(`stats.${index}.visible`) !== false}
+                    onCheckedChange={(v) => form.setValue(`stats.${index}.visible`, v, { shouldDirty: true })}
+                  />
+                  <span className="text-xs text-muted-foreground">Visible</span>
+                </div>
+                <div className="sm:col-span-1 flex justify-end pt-5">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    disabled={fields.length <= 1}
+                    onClick={() => remove(index)}
+                    className="text-destructive hover:bg-destructive/10"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </Button>
+                </div>
               </div>
             ))}
+            {errors.stats && <p className="text-xs text-destructive">{errors.stats.message}</p>}
           </CardContent>
         </Card>
       </form>

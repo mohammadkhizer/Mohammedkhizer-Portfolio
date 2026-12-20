@@ -1,4 +1,4 @@
-import { revalidatePath } from 'next/cache';
+import { revalidatePath, revalidateTag, unstable_cache } from 'next/cache';
 import dbConnect from '@/lib/mongodb';
 import HomeHero from '@/models/HomeHero';
 import AboutHero from '@/models/AboutHero';
@@ -8,6 +8,17 @@ import ClosingCta from '@/models/ClosingCta';
 import Testimonial from '@/models/Testimonial';
 import Project from '@/models/Project';
 import SiteSettings from '@/models/SiteSettings';
+
+export const CMS_TAGS = {
+  homeHero: 'cms-home-hero',
+  aboutHero: 'cms-about-hero',
+  services: 'cms-services',
+  howIWork: 'cms-how-i-work',
+  closingCta: 'cms-closing-cta',
+  testimonials: 'cms-testimonials',
+  projects: 'cms-projects',
+  siteSettings: 'cms-site-settings',
+} as const;
 
 // ── STATIC DEFAULTS ──────────────────────────────────────────────────────────
 
@@ -166,230 +177,302 @@ export const DEFAULT_SITE_SETTINGS = {
   isPublished: true,
 };
 
-// ── DATA FETCHERS (WITH CACHE FALLBACK) ───────────────────────────────────────
+// ── DATA FETCHERS (CACHED + LEAN + PROJECTED + SAFE FALLBACK) ───────────────
 
-export async function getHomeHeroData() {
-  try {
-    await dbConnect();
-    const doc = await HomeHero.findOne({ isPublished: true }).lean();
-    if (!doc) return DEFAULT_HOME_HERO;
-    return {
-      tagline: doc.tagline || DEFAULT_HOME_HERO.tagline,
-      subtitle: doc.subtitle || DEFAULT_HOME_HERO.subtitle,
-      primaryButtonText: doc.primaryButtonText || DEFAULT_HOME_HERO.primaryButtonText,
-      primaryButtonUrl: doc.primaryButtonUrl || DEFAULT_HOME_HERO.primaryButtonUrl,
-      secondaryButtonText: doc.secondaryButtonText || DEFAULT_HOME_HERO.secondaryButtonText,
-      secondaryButtonUrl: doc.secondaryButtonUrl || DEFAULT_HOME_HERO.secondaryButtonUrl,
-      cvDownloadUrl: doc.cvDownloadUrl || DEFAULT_HOME_HERO.cvDownloadUrl,
-      stats: doc.stats?.length ? doc.stats.map((s: any) => ({ label: s.label, value: s.value })) : DEFAULT_HOME_HERO.stats,
-      isPublished: true,
-    };
-  } catch {
-    return DEFAULT_HOME_HERO;
-  }
-}
+export const getHomeHeroData = unstable_cache(
+  async () => {
+    try {
+      await dbConnect();
+      const doc: any = await HomeHero.findOne({ isPublished: true })
+        .select('-updatedBy -__v -_id')
+        .lean();
+      if (!doc) return DEFAULT_HOME_HERO;
+      const visibleStats = Array.isArray(doc.stats)
+        ? doc.stats
+            .filter((s: any) => s.visible !== false && s.label?.trim() && s.value?.trim())
+            .map((s: any) => ({ label: s.label, value: s.value, visible: true }))
+        : [];
+      return {
+        tagline: doc.tagline || DEFAULT_HOME_HERO.tagline,
+        subtitle: doc.subtitle || DEFAULT_HOME_HERO.subtitle,
+        primaryButtonText: doc.primaryButtonText || DEFAULT_HOME_HERO.primaryButtonText,
+        primaryButtonUrl: doc.primaryButtonUrl || DEFAULT_HOME_HERO.primaryButtonUrl,
+        secondaryButtonText: doc.secondaryButtonText || DEFAULT_HOME_HERO.secondaryButtonText,
+        secondaryButtonUrl: doc.secondaryButtonUrl || DEFAULT_HOME_HERO.secondaryButtonUrl,
+        cvDownloadUrl: doc.cvDownloadUrl || DEFAULT_HOME_HERO.cvDownloadUrl,
+        stats: visibleStats.length > 0 ? visibleStats : DEFAULT_HOME_HERO.stats,
+        isPublished: true,
+      };
+    } catch {
+      return DEFAULT_HOME_HERO;
+    }
+  },
+  ['cms-home-hero'],
+  { tags: [CMS_TAGS.homeHero], revalidate: 3600 }
+);
 
-export async function getAboutHeroData() {
-  try {
-    await dbConnect();
-    const doc = await AboutHero.findOne({ isPublished: true }).lean();
-    if (!doc) return DEFAULT_ABOUT_HERO;
-    return {
-      pillText: doc.pillText || DEFAULT_ABOUT_HERO.pillText,
-      headline: doc.headline || DEFAULT_ABOUT_HERO.headline,
-      headlineHighlight: doc.headlineHighlight || DEFAULT_ABOUT_HERO.headlineHighlight,
-      subline: doc.subline || DEFAULT_ABOUT_HERO.subline,
-      chips: doc.chips?.length ? doc.chips : DEFAULT_ABOUT_HERO.chips,
-      primaryButtonText: doc.primaryButtonText || DEFAULT_ABOUT_HERO.primaryButtonText,
-      primaryButtonUrl: doc.primaryButtonUrl || DEFAULT_ABOUT_HERO.primaryButtonUrl,
-      secondaryButtonText: doc.secondaryButtonText || DEFAULT_ABOUT_HERO.secondaryButtonText,
-      secondaryButtonUrl: doc.secondaryButtonUrl || DEFAULT_ABOUT_HERO.secondaryButtonUrl,
-      isPublished: true,
-    };
-  } catch {
-    return DEFAULT_ABOUT_HERO;
-  }
-}
+export const getAboutHeroData = unstable_cache(
+  async () => {
+    try {
+      await dbConnect();
+      const doc: any = await AboutHero.findOne({ isPublished: true })
+        .select('-updatedBy -__v -_id')
+        .lean();
+      if (!doc) return DEFAULT_ABOUT_HERO;
+      return {
+        pillText: doc.pillText || DEFAULT_ABOUT_HERO.pillText,
+        headline: doc.headline || DEFAULT_ABOUT_HERO.headline,
+        headlineHighlight: doc.headlineHighlight || DEFAULT_ABOUT_HERO.headlineHighlight,
+        subline: doc.subline || DEFAULT_ABOUT_HERO.subline,
+        chips: doc.chips?.length ? doc.chips : DEFAULT_ABOUT_HERO.chips,
+        primaryButtonText: doc.primaryButtonText || DEFAULT_ABOUT_HERO.primaryButtonText,
+        primaryButtonUrl: doc.primaryButtonUrl || DEFAULT_ABOUT_HERO.primaryButtonUrl,
+        secondaryButtonText: doc.secondaryButtonText || DEFAULT_ABOUT_HERO.secondaryButtonText,
+        secondaryButtonUrl: doc.secondaryButtonUrl || DEFAULT_ABOUT_HERO.secondaryButtonUrl,
+        isPublished: true,
+      };
+    } catch {
+      return DEFAULT_ABOUT_HERO;
+    }
+  },
+  ['cms-about-hero'],
+  { tags: [CMS_TAGS.aboutHero], revalidate: 3600 }
+);
 
-export async function getServicesData() {
-  try {
-    await dbConnect();
-    const docs = await Service.find({ isPublished: true }).sort({ order: 1, createdAt: 1 }).lean();
-    if (!docs || docs.length === 0) return DEFAULT_SERVICES;
-    return docs.map((d: any) => ({
-      id: d.id || String(d._id),
-      title: d.title,
-      shortDescription: d.shortDescription || '',
-      bullets: d.bullets || [],
-      timeline: d.timeline || 'Typical timeline: {{TODO: weeks}} weeks',
-      buttonText: d.buttonText || 'Discuss your project',
-      buttonUrl: d.buttonUrl || '/contact',
-      order: d.order ?? 0,
-      featured: !!d.featured,
-      isPublished: true,
-    }));
-  } catch {
-    return DEFAULT_SERVICES;
-  }
-}
-
-export async function getHowIWorkData() {
-  try {
-    await dbConnect();
-    const doc = await HowIWork.findOne({ isPublished: true }).lean();
-    if (!doc) return DEFAULT_HOW_I_WORK;
-    const steps = (doc.steps || [])
-      .filter((s: any) => s.isPublished !== false)
-      .sort((a: any, b: any) => (a.order || 0) - (b.order || 0))
-      .map((s: any) => ({
-        stepNumber: s.stepNumber,
-        title: s.title,
-        description: s.description,
-        order: s.order,
+export const getServicesData = unstable_cache(
+  async () => {
+    try {
+      await dbConnect();
+      const docs: any[] = await Service.find({ isPublished: true })
+        .select('-updatedBy -__v')
+        .sort({ order: 1, createdAt: 1 })
+        .lean();
+      if (!docs || docs.length === 0) return DEFAULT_SERVICES;
+      return docs.map((d: any) => ({
+        id: d.id || String(d._id),
+        title: d.title,
+        shortDescription: d.shortDescription || '',
+        bullets: d.bullets || [],
+        timeline: d.timeline || '',
+        buttonText: d.buttonText || 'Discuss your project',
+        buttonUrl: d.buttonUrl || '/contact',
+        order: d.order ?? 0,
+        featured: !!d.featured,
         isPublished: true,
       }));
-    return {
-      steps: steps.length ? steps : DEFAULT_HOW_I_WORK.steps,
-      communicationLine: doc.communicationLine || DEFAULT_HOW_I_WORK.communicationLine,
-      isPublished: true,
-    };
-  } catch {
-    return DEFAULT_HOW_I_WORK;
-  }
-}
+    } catch {
+      return DEFAULT_SERVICES;
+    }
+  },
+  ['cms-services'],
+  { tags: [CMS_TAGS.services], revalidate: 3600 }
+);
 
-export async function getClosingCtaData() {
-  try {
-    await dbConnect();
-    const doc = await ClosingCta.findOne({ isPublished: true }).lean();
-    if (!doc) return DEFAULT_CLOSING_CTA;
-    return {
-      heading: doc.heading || DEFAULT_CLOSING_CTA.heading,
-      description: doc.description || DEFAULT_CLOSING_CTA.description,
-      buttonText: doc.buttonText || DEFAULT_CLOSING_CTA.buttonText,
-      buttonUrl: doc.buttonUrl || DEFAULT_CLOSING_CTA.buttonUrl,
-      statusBadgeText: doc.statusBadgeText || DEFAULT_CLOSING_CTA.statusBadgeText,
-      showStatusBadge: doc.showStatusBadge !== false,
-      isPublished: true,
-    };
-  } catch {
-    return DEFAULT_CLOSING_CTA;
-  }
-}
+export const getHowIWorkData = unstable_cache(
+  async () => {
+    try {
+      await dbConnect();
+      const doc: any = await HowIWork.findOne({ isPublished: true })
+        .select('-updatedBy -__v -_id')
+        .lean();
+      if (!doc) return DEFAULT_HOW_I_WORK;
+      const steps = (doc.steps || [])
+        .filter((s: any) => s.isPublished !== false)
+        .sort((a: any, b: any) => (a.order || 0) - (b.order || 0))
+        .map((s: any) => ({
+          stepNumber: s.stepNumber,
+          title: s.title,
+          description: s.description,
+          order: s.order,
+          isPublished: true,
+        }));
+      return {
+        steps: steps.length ? steps : DEFAULT_HOW_I_WORK.steps,
+        communicationLine: doc.communicationLine || DEFAULT_HOW_I_WORK.communicationLine,
+        isPublished: true,
+      };
+    } catch {
+      return DEFAULT_HOW_I_WORK;
+    }
+  },
+  ['cms-how-i-work'],
+  { tags: [CMS_TAGS.howIWork], revalidate: 3600 }
+);
 
-export async function getTestimonialsData() {
-  try {
-    await dbConnect();
-    const docs = await Testimonial.find({ isPublished: true }).sort({ order: 1, createdAt: -1 }).lean();
-    if (!docs || docs.length === 0) return DEFAULT_TESTIMONIALS;
-    return docs.map((d: any) => ({
-      id: d.id || String(d._id),
-      clientName: d.clientName,
-      clientTitle: d.clientTitle || (d.role && d.business ? `${d.role}, ${d.business}` : d.role || d.business || ''),
-      role: d.role || '',
-      business: d.business || '',
-      testimonialText: d.testimonialText,
-      clientImageUrl: d.clientImageUrl || '',
-      rating: d.rating || 5,
-      order: d.order || 0,
-      isPublished: true,
-    }));
-  } catch {
-    return DEFAULT_TESTIMONIALS;
-  }
-}
+export const getClosingCtaData = unstable_cache(
+  async () => {
+    try {
+      await dbConnect();
+      const doc: any = await ClosingCta.findOne({ isPublished: true })
+        .select('-updatedBy -__v -_id')
+        .lean();
+      if (!doc) return DEFAULT_CLOSING_CTA;
+      return {
+        heading: doc.heading || DEFAULT_CLOSING_CTA.heading,
+        description: doc.description || DEFAULT_CLOSING_CTA.description,
+        buttonText: doc.buttonText || DEFAULT_CLOSING_CTA.buttonText,
+        buttonUrl: doc.buttonUrl || DEFAULT_CLOSING_CTA.buttonUrl,
+        statusBadgeText: doc.statusBadgeText || DEFAULT_CLOSING_CTA.statusBadgeText,
+        showStatusBadge: doc.showStatusBadge !== false,
+        isPublished: true,
+      };
+    } catch {
+      return DEFAULT_CLOSING_CTA;
+    }
+  },
+  ['cms-closing-cta'],
+  { tags: [CMS_TAGS.closingCta], revalidate: 3600 }
+);
 
-export async function getProjectsData() {
-  try {
-    await dbConnect();
-    const docs = await Project.find({ isPublished: true }).sort({ order: 1, createdAt: -1 }).lean();
-    if (!docs || docs.length === 0) return [];
-    return docs.map((p: any) => ({
-      id: p.id || String(p._id),
-      title: p.title,
-      description: p.description,
-      status: p.status || 'Live',
-      overview: p.overview || p.description,
-      problem: p.problem || '',
-      whatIBuilt: p.whatIBuilt || '',
-      result: p.result || '',
-      projectImageUrl: p.projectImageUrl,
-      liveDemoUrl: p.liveDemoUrl,
-      githubRepoUrl: p.githubRepoUrl,
-      skillIds: p.skillIds || [],
-      categorySlug: p.categorySlug,
-      architectureDiagram: p.architectureDiagram || null,
-      order: p.order || 0,
-      isPublished: true,
-    }));
-  } catch {
-    return [];
-  }
-}
+export const getTestimonialsData = unstable_cache(
+  async () => {
+    try {
+      await dbConnect();
+      const docs: any[] = await Testimonial.find({ isPublished: true })
+        .select('-updatedBy -__v')
+        .sort({ order: 1, createdAt: -1 })
+        .lean();
+      if (!docs || docs.length === 0) return DEFAULT_TESTIMONIALS;
+      return docs.map((d: any) => ({
+        id: d.id || String(d._id),
+        clientName: d.clientName,
+        clientTitle: d.clientTitle || (d.role && d.business ? `${d.role}, ${d.business}` : d.role || d.business || ''),
+        role: d.role || '',
+        business: d.business || '',
+        testimonialText: d.testimonialText,
+        clientImageUrl: d.clientImageUrl || '',
+        rating: d.rating || 5,
+        order: d.order || 0,
+        isPublished: true,
+      }));
+    } catch {
+      return DEFAULT_TESTIMONIALS;
+    }
+  },
+  ['cms-testimonials'],
+  { tags: [CMS_TAGS.testimonials], revalidate: 3600 }
+);
+
+export const getProjectsData = unstable_cache(
+  async () => {
+    try {
+      await dbConnect();
+      const docs: any[] = await Project.find({ isPublished: true })
+        .select('-updatedBy -__v')
+        .sort({ order: 1, createdAt: -1 })
+        .lean();
+      if (!docs || docs.length === 0) return [];
+      return docs.map((p: any) => ({
+        id: p.id || String(p._id),
+        title: p.title,
+        description: p.description,
+        status: p.status || 'Live',
+        overview: p.overview || p.description,
+        problem: p.problem || '',
+        whatIBuilt: p.whatIBuilt || '',
+        result: p.result || '',
+        projectImageUrl: p.projectImageUrl,
+        liveDemoUrl: p.liveDemoUrl,
+        githubRepoUrl: p.githubRepoUrl,
+        skillIds: p.skillIds || [],
+        categorySlug: p.categorySlug,
+        diagramSvg: p.diagramSvg || '',
+        architectureDiagram: p.architectureDiagram || null,
+        order: p.order || 0,
+        isPublished: true,
+      }));
+    } catch {
+      return [];
+    }
+  },
+  ['cms-projects'],
+  { tags: [CMS_TAGS.projects], revalidate: 3600 }
+);
 
 export async function getProjectData(id: string) {
-  try {
-    await dbConnect();
-    let doc = await Project.findOne({ id, isPublished: true }).lean();
-    if (!doc) {
+  const fetchCached = unstable_cache(
+    async (projectId: string) => {
       try {
-        doc = await Project.findOne({ _id: id, isPublished: true }).lean();
+        await dbConnect();
+        let doc: any = await Project.findOne({ id: projectId, isPublished: true })
+          .select('-updatedBy -__v')
+          .lean();
+        if (!doc) {
+          try {
+            doc = await Project.findOne({ _id: projectId, isPublished: true })
+              .select('-updatedBy -__v')
+              .lean();
+          } catch {
+            // Not a Mongo ObjectId
+          }
+        }
+        if (!doc) return null;
+        return {
+          id: doc.id || String(doc._id),
+          title: doc.title,
+          description: doc.description,
+          status: doc.status || 'Live',
+          overview: doc.overview || doc.description,
+          problem: doc.problem || '',
+          whatIBuilt: doc.whatIBuilt || '',
+          result: doc.result || '',
+          projectImageUrl: doc.projectImageUrl,
+          liveDemoUrl: doc.liveDemoUrl,
+          githubRepoUrl: doc.githubRepoUrl,
+          skillIds: doc.skillIds || [],
+          categorySlug: doc.categorySlug,
+          diagramSvg: doc.diagramSvg || '',
+          architectureDiagram: doc.architectureDiagram || null,
+          order: doc.order || 0,
+          isPublished: true,
+        };
       } catch {
-        // Not a Mongo ObjectId
+        return null;
       }
-    }
-    if (!doc) return null;
-    return {
-      id: doc.id || String(doc._id),
-      title: doc.title,
-      description: doc.description,
-      status: doc.status || 'Live',
-      overview: doc.overview || doc.description,
-      problem: doc.problem || '',
-      whatIBuilt: doc.whatIBuilt || '',
-      result: doc.result || '',
-      projectImageUrl: doc.projectImageUrl,
-      liveDemoUrl: doc.liveDemoUrl,
-      githubRepoUrl: doc.githubRepoUrl,
-      skillIds: doc.skillIds || [],
-      categorySlug: doc.categorySlug,
-      architectureDiagram: doc.architectureDiagram || null,
-      order: doc.order || 0,
-      isPublished: true,
-    };
-  } catch {
-    return null;
-  }
+    },
+    ['cms-project-detail', id],
+    { tags: [CMS_TAGS.projects], revalidate: 3600 }
+  );
+  return fetchCached(id);
 }
 
-export async function getSiteSettingsData() {
-  try {
-    await dbConnect();
-    const doc = await SiteSettings.findOne({ isPublished: true }).lean();
-    if (!doc) return DEFAULT_SITE_SETTINGS;
-    return {
-      metaTitle: doc.metaTitle || DEFAULT_SITE_SETTINGS.metaTitle,
-      metaDescription: doc.metaDescription || DEFAULT_SITE_SETTINGS.metaDescription,
-      footerBio: doc.footerBio || DEFAULT_SITE_SETTINGS.footerBio,
-      contactEmail: doc.contactEmail || DEFAULT_SITE_SETTINGS.contactEmail,
-      contactPhone: doc.contactPhone || DEFAULT_SITE_SETTINGS.contactPhone,
-      socialLinks: {
-        github: doc.socialLinks?.github || DEFAULT_SITE_SETTINGS.socialLinks.github,
-        linkedin: doc.socialLinks?.linkedin || DEFAULT_SITE_SETTINGS.socialLinks.linkedin,
-        instagram: doc.socialLinks?.instagram || DEFAULT_SITE_SETTINGS.socialLinks.instagram,
-        twitter: doc.socialLinks?.twitter || '',
-      },
-      isPublished: true,
-    };
-  } catch {
-    return DEFAULT_SITE_SETTINGS;
-  }
-}
+export const getSiteSettingsData = unstable_cache(
+  async () => {
+    try {
+      await dbConnect();
+      const doc: any = await SiteSettings.findOne({ isPublished: true })
+        .select('-updatedBy -__v -_id')
+        .lean();
+      if (!doc) return DEFAULT_SITE_SETTINGS;
+      return {
+        metaTitle: doc.metaTitle || DEFAULT_SITE_SETTINGS.metaTitle,
+        metaDescription: doc.metaDescription || DEFAULT_SITE_SETTINGS.metaDescription,
+        footerBio: doc.footerBio || DEFAULT_SITE_SETTINGS.footerBio,
+        contactEmail: doc.contactEmail || DEFAULT_SITE_SETTINGS.contactEmail,
+        contactPhone: doc.contactPhone || DEFAULT_SITE_SETTINGS.contactPhone,
+        socialLinks: {
+          github: doc.socialLinks?.github || DEFAULT_SITE_SETTINGS.socialLinks.github,
+          linkedin: doc.socialLinks?.linkedin || DEFAULT_SITE_SETTINGS.socialLinks.linkedin,
+          instagram: doc.socialLinks?.instagram || DEFAULT_SITE_SETTINGS.socialLinks.instagram,
+          twitter: doc.socialLinks?.twitter || '',
+        },
+        isPublished: true,
+      };
+    } catch {
+      return DEFAULT_SITE_SETTINGS;
+    }
+  },
+  ['cms-site-settings'],
+  { tags: [CMS_TAGS.siteSettings], revalidate: 3600 }
+);
 
 // ── REVALIDATION UTILITIES ───────────────────────────────────────────────────
 
 export async function revalidatePortfolio() {
   try {
+    Object.values(CMS_TAGS).forEach((tag) => {
+      revalidateTag(tag);
+    });
     revalidatePath('/', 'page');
     revalidatePath('/about', 'page');
     revalidatePath('/projects', 'page');

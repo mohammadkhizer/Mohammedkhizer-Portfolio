@@ -2,45 +2,60 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
-import { saveClosingCtaAction } from "@/actions/cms";
+import { useUnsavedChangesWarning } from "@/hooks/use-unsaved-warning";
+import { ClosingCtaSchema } from "@/lib/validations/cms";
 import { Loader2, ExternalLink, Save, Megaphone } from "lucide-react";
+
+type ClosingCtaFormValues = z.infer<typeof ClosingCtaSchema>;
 
 export default function ClosingCtaAdmin() {
   const { toast } = useToast();
   const [loading, setLoading] = React.useState(true);
-  const [saving, setSaving] = React.useState(false);
-  const [hasUnsavedChanges, setHasUnsavedChanges] = React.useState(false);
 
-  const [heading, setHeading] = React.useState("");
-  const [description, setDescription] = React.useState("");
-  const [buttonText, setButtonText] = React.useState("");
-  const [buttonUrl, setButtonUrl] = React.useState("");
-  const [statusBadgeText, setStatusBadgeText] = React.useState("");
-  const [showStatusBadge, setShowStatusBadge] = React.useState(true);
-  const [isPublished, setIsPublished] = React.useState(true);
+  const form = useForm<ClosingCtaFormValues>({
+    resolver: zodResolver(ClosingCtaSchema),
+    defaultValues: {
+      heading: "",
+      description: "",
+      buttonText: "",
+      buttonUrl: "",
+      statusBadgeText: "",
+      showStatusBadge: true,
+      isPublished: true,
+    },
+  });
+
+  const { isDirty, isSubmitting, errors } = form.formState;
+  useUnsavedChangesWarning(isDirty);
 
   React.useEffect(() => {
     async function loadData() {
       try {
         const res = await fetch("/api/admin/cms/closing-cta");
         const json = await res.json();
-        if (json.data) {
-          const d = json.data;
-          setHeading(d.heading || "");
-          setDescription(d.description || "");
-          setButtonText(d.buttonText || "");
-          setButtonUrl(d.buttonUrl || "");
-          setStatusBadgeText(d.statusBadgeText || "");
-          setShowStatusBadge(d.showStatusBadge !== false);
-          setIsPublished(d.isPublished !== false);
+        if (!res.ok || !json.success) {
+          throw new Error(json.error || "Failed to load Closing CTA");
         }
+        const d = json.data;
+        form.reset({
+          heading: d.heading || "",
+          description: d.description || "",
+          buttonText: d.buttonText || "",
+          buttonUrl: d.buttonUrl || "",
+          statusBadgeText: d.statusBadgeText || "",
+          showStatusBadge: d.showStatusBadge !== false,
+          isPublished: d.isPublished !== false,
+        });
       } catch (err: any) {
         toast({
           variant: "destructive",
@@ -52,23 +67,20 @@ export default function ClosingCtaAdmin() {
       }
     }
     loadData();
-  }, [toast]);
+  }, [form, toast]);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSaving(true);
+  const onSubmit = async (values: ClosingCtaFormValues) => {
     try {
-      await saveClosingCtaAction({
-        heading,
-        description,
-        buttonText,
-        buttonUrl,
-        statusBadgeText,
-        showStatusBadge,
-        isPublished,
+      const res = await fetch("/api/admin/cms/closing-cta", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(values),
       });
-
-      setHasUnsavedChanges(false);
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || "Failed to save Closing CTA");
+      }
+      form.reset(values);
       toast({
         title: "Closing CTA Saved",
         description: "Public call-to-action band has been revalidated.",
@@ -79,8 +91,6 @@ export default function ClosingCtaAdmin() {
         title: "Update Failed",
         description: err.message || "Failed to save Closing CTA.",
       });
-    } finally {
-      setSaving(false);
     }
   };
 
@@ -105,6 +115,7 @@ export default function ClosingCtaAdmin() {
           </p>
         </div>
         <div className="flex items-center gap-3">
+          {isDirty && <span className="text-xs font-medium text-amber-500">Unsaved changes</span>}
           <Button variant="outline" size="sm" asChild className="gap-1.5 border-border">
             <Link href="/#cta" target="_blank">
               <ExternalLink className="w-4 h-4" />
@@ -112,143 +123,75 @@ export default function ClosingCtaAdmin() {
             </Link>
           </Button>
           <Button
-            onClick={handleSubmit}
-            disabled={saving}
+            onClick={form.handleSubmit(onSubmit)}
+            disabled={isSubmitting}
             size="sm"
             className="gap-1.5 bg-primary hover:bg-primary/90 text-primary-foreground font-medium"
           >
-            {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-            Save Changes
+            {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+            {isSubmitting ? "Saving..." : "Save Changes"}
           </Button>
         </div>
       </div>
 
-      {hasUnsavedChanges && (
-        <div className="px-4 py-2 rounded-lg bg-primary/10 border border-primary/30 text-primary text-xs flex items-center justify-between">
-          <span>You have unsaved changes in this form.</span>
-          <span className="font-semibold underline cursor-pointer" onClick={handleSubmit}>
-            Save now
-          </span>
-        </div>
-      )}
-
-      <form onSubmit={handleSubmit} className="space-y-6">
-        <Card className="glass border-border/80">
+      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+        <Card className="border-border/60 shadow-sm">
           <CardHeader>
-            <div className="flex items-center justify-between">
-              <div>
-                <CardTitle className="text-lg">Banner Copy & Status</CardTitle>
-                <CardDescription>Primary heading and status badge</CardDescription>
-              </div>
-              <div className="flex items-center gap-2">
-                <Label htmlFor="cta-published" className="text-xs text-muted-foreground">
-                  {isPublished ? "Published" : "Draft / Hidden"}
-                </Label>
-                <Switch
-                  id="cta-published"
-                  checked={isPublished}
-                  onCheckedChange={(checked) => {
-                    setIsPublished(checked);
-                    setHasUnsavedChanges(true);
-                  }}
-                />
-              </div>
-            </div>
+            <CardTitle className="text-lg">CTA Content</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="flex items-center justify-between p-3 rounded-lg bg-secondary/20 border border-border/60">
-              <div className="space-y-0.5">
-                <Label className="text-sm font-medium">Availability Status Badge</Label>
-                <p className="text-xs text-muted-foreground">e.g. &quot;Taking on new projects&quot;</p>
-              </div>
-              <Switch
-                checked={showStatusBadge}
-                onCheckedChange={(c) => {
-                  setShowStatusBadge(c);
-                  setHasUnsavedChanges(true);
-                }}
-              />
-            </div>
-
-            {showStatusBadge && (
-              <div className="space-y-2">
-                <Label htmlFor="badge-text">Status Badge Text</Label>
-                <Input
-                  id="badge-text"
-                  value={statusBadgeText}
-                  onChange={(e) => {
-                    setStatusBadgeText(e.target.value);
-                    setHasUnsavedChanges(true);
-                  }}
-                  placeholder="Taking on new projects"
-                  required={showStatusBadge}
-                />
-              </div>
-            )}
-
             <div className="space-y-2">
-              <Label htmlFor="cta-heading">Headline</Label>
-              <Input
-                id="cta-heading"
-                value={heading}
-                onChange={(e) => {
-                  setHeading(e.target.value);
-                  setHasUnsavedChanges(true);
-                }}
-                placeholder="Let's Build Something Exceptional Together"
-                required
-              />
+              <Label htmlFor="heading">Heading</Label>
+              <Input id="heading" {...form.register("heading")} />
+              {errors.heading && <p className="text-xs text-destructive">{errors.heading.message}</p>}
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="cta-desc">Subline / Description</Label>
-              <Textarea
-                id="cta-desc"
-                value={description}
-                onChange={(e) => {
-                  setDescription(e.target.value);
-                  setHasUnsavedChanges(true);
-                }}
-                placeholder="Need a custom web or mobile system built cleanly from start to finish?"
-                rows={3}
-              />
+              <Label htmlFor="description">Supporting Text</Label>
+              <Textarea id="description" rows={3} {...form.register("description")} />
+              {errors.description && <p className="text-xs text-destructive">{errors.description.message}</p>}
             </div>
-          </CardContent>
-        </Card>
 
-        <Card className="glass border-border/80">
-          <CardHeader>
-            <CardTitle className="text-lg">Call to Action Button</CardTitle>
-            <CardDescription>Target destination for the conversion button</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="cta-btn-text">Button Text</Label>
-                <Input
-                  id="cta-btn-text"
-                  value={buttonText}
-                  onChange={(e) => {
-                    setButtonText(e.target.value);
-                    setHasUnsavedChanges(true);
-                  }}
-                  placeholder="Discuss your project"
-                  required
-                />
+                <Label htmlFor="buttonText">Button Label</Label>
+                <Input id="buttonText" {...form.register("buttonText")} />
+                {errors.buttonText && <p className="text-xs text-destructive">{errors.buttonText.message}</p>}
               </div>
               <div className="space-y-2">
-                <Label htmlFor="cta-btn-url">Button URL</Label>
-                <Input
-                  id="cta-btn-url"
-                  value={buttonUrl}
-                  onChange={(e) => {
-                    setButtonUrl(e.target.value);
-                    setHasUnsavedChanges(true);
-                  }}
-                  placeholder="/contact"
-                  required
-                />
+                <Label htmlFor="buttonUrl">Button Link</Label>
+                <Input id="buttonUrl" {...form.register("buttonUrl")} />
+                {errors.buttonUrl && <p className="text-xs text-destructive">{errors.buttonUrl.message}</p>}
               </div>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="statusBadgeText">Availability Status Text</Label>
+              <Input id="statusBadgeText" {...form.register("statusBadgeText")} placeholder="Taking on new projects" />
+            </div>
+
+            <div className="flex items-center justify-between rounded-xl border border-border/60 p-4 bg-secondary/10">
+              <div>
+                <Label htmlFor="showStatusBadge" className="text-sm font-medium">Show Availability Badge</Label>
+                <p className="text-xs text-muted-foreground">Display the status pill above the CTA heading.</p>
+              </div>
+              <Switch
+                id="showStatusBadge"
+                checked={form.watch("showStatusBadge")}
+                onCheckedChange={(v) => form.setValue("showStatusBadge", v, { shouldDirty: true })}
+              />
+            </div>
+
+            <div className="flex items-center justify-between rounded-xl border border-border/60 p-4 bg-secondary/10">
+              <div>
+                <Label htmlFor="isPublished" className="text-sm font-medium">Published</Label>
+                <p className="text-xs text-muted-foreground">Control visibility on the home page.</p>
+              </div>
+              <Switch
+                id="isPublished"
+                checked={form.watch("isPublished")}
+                onCheckedChange={(v) => form.setValue("isPublished", v, { shouldDirty: true })}
+              />
             </div>
           </CardContent>
         </Card>

@@ -2,48 +2,69 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
-import { saveSiteSettingsAction } from "@/actions/cms";
+import { useUnsavedChangesWarning } from "@/hooks/use-unsaved-warning";
+import { SiteSettingsSchema } from "@/lib/validations/cms";
 import { Loader2, ExternalLink, Save, Sliders, Globe } from "lucide-react";
+
+type SiteSettingsFormValues = z.infer<typeof SiteSettingsSchema>;
 
 export default function SiteSettingsAdmin() {
   const { toast } = useToast();
   const [loading, setLoading] = React.useState(true);
-  const [saving, setSaving] = React.useState(false);
-  const [hasUnsavedChanges, setHasUnsavedChanges] = React.useState(false);
 
-  const [metaTitle, setMetaTitle] = React.useState("");
-  const [metaDescription, setMetaDescription] = React.useState("");
-  const [footerBio, setFooterBio] = React.useState("");
-  const [contactEmail, setContactEmail] = React.useState("");
-  const [contactPhone, setContactPhone] = React.useState("");
-  const [github, setGithub] = React.useState("");
-  const [linkedin, setLinkedin] = React.useState("");
-  const [instagram, setInstagram] = React.useState("");
-  const [twitter, setTwitter] = React.useState("");
+  const form = useForm<SiteSettingsFormValues>({
+    resolver: zodResolver(SiteSettingsSchema),
+    defaultValues: {
+      metaTitle: "",
+      metaDescription: "",
+      footerBio: "",
+      contactEmail: "",
+      contactPhone: "",
+      socialLinks: {
+        github: "",
+        linkedin: "",
+        instagram: "",
+        twitter: "",
+      },
+      isPublished: true,
+    },
+  });
+
+  const { isDirty, isSubmitting, errors } = form.formState;
+  useUnsavedChangesWarning(isDirty);
 
   React.useEffect(() => {
     async function loadData() {
       try {
         const res = await fetch("/api/admin/cms/site-settings");
         const json = await res.json();
-        if (json.data) {
-          const d = json.data;
-          setMetaTitle(d.metaTitle || "");
-          setMetaDescription(d.metaDescription || "");
-          setFooterBio(d.footerBio || "");
-          setContactEmail(d.contactEmail || "");
-          setContactPhone(d.contactPhone || "");
-          setGithub(d.socialLinks?.github || "");
-          setLinkedin(d.socialLinks?.linkedin || "");
-          setInstagram(d.socialLinks?.instagram || "");
-          setTwitter(d.socialLinks?.twitter || "");
+        if (!res.ok || !json.success) {
+          throw new Error(json.error || "Failed to load settings");
         }
+        const d = json.data;
+        form.reset({
+          metaTitle: d.metaTitle || "",
+          metaDescription: d.metaDescription || "",
+          footerBio: d.footerBio || "",
+          contactEmail: d.contactEmail || "",
+          contactPhone: d.contactPhone || "",
+          socialLinks: {
+            github: d.socialLinks?.github || "",
+            linkedin: d.socialLinks?.linkedin || "",
+            instagram: d.socialLinks?.instagram || "",
+            twitter: d.socialLinks?.twitter || "",
+          },
+          isPublished: d.isPublished !== false,
+        });
       } catch (err: any) {
         toast({
           variant: "destructive",
@@ -55,28 +76,20 @@ export default function SiteSettingsAdmin() {
       }
     }
     loadData();
-  }, [toast]);
+  }, [form, toast]);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSaving(true);
+  const onSubmit = async (values: SiteSettingsFormValues) => {
     try {
-      await saveSiteSettingsAction({
-        metaTitle,
-        metaDescription,
-        footerBio,
-        contactEmail,
-        contactPhone,
-        socialLinks: {
-          github,
-          linkedin,
-          instagram,
-          twitter,
-        },
-        isPublished: true,
+      const res = await fetch("/api/admin/cms/site-settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(values),
       });
-
-      setHasUnsavedChanges(false);
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || "Failed to save site settings");
+      }
+      form.reset(values);
       toast({
         title: "Site Settings Saved",
         description: "Global site metadata, footer, and social links updated.",
@@ -87,8 +100,6 @@ export default function SiteSettingsAdmin() {
         title: "Update Failed",
         description: err.message || "Failed to save site settings.",
       });
-    } finally {
-      setSaving(false);
     }
   };
 
@@ -106,13 +117,14 @@ export default function SiteSettingsAdmin() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
             <Sliders className="w-6 h-6 text-primary" />
-            Site Settings & Global Metadata
+            Site Settings &amp; Global Metadata
           </h1>
           <p className="text-sm text-muted-foreground mt-1">
             Configure SEO metadata, footer copy, contact information, and public social profiles.
           </p>
         </div>
         <div className="flex items-center gap-3">
+          {isDirty && <span className="text-xs font-medium text-amber-500">Unsaved changes</span>}
           <Button variant="outline" size="sm" asChild className="gap-1.5 border-border">
             <Link href="/" target="_blank">
               <ExternalLink className="w-4 h-4" />
@@ -120,176 +132,79 @@ export default function SiteSettingsAdmin() {
             </Link>
           </Button>
           <Button
-            onClick={handleSubmit}
-            disabled={saving}
+            onClick={form.handleSubmit(onSubmit)}
+            disabled={isSubmitting}
             size="sm"
             className="gap-1.5 bg-primary hover:bg-primary/90 text-primary-foreground font-medium"
           >
-            {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-            Save Changes
+            {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+            {isSubmitting ? "Saving..." : "Save Changes"}
           </Button>
         </div>
       </div>
 
-      {hasUnsavedChanges && (
-        <div className="px-4 py-2 rounded-lg bg-primary/10 border border-primary/30 text-primary text-xs flex items-center justify-between">
-          <span>You have unsaved changes in this form.</span>
-          <span className="font-semibold underline cursor-pointer" onClick={handleSubmit}>
-            Save now
-          </span>
-        </div>
-      )}
-
-      <form onSubmit={handleSubmit} className="space-y-6">
-        <Card className="glass border-border/80">
+      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+        <Card className="border-border/60 shadow-sm">
           <CardHeader>
-            <div className="flex items-center gap-2">
+            <CardTitle className="text-lg flex items-center gap-2">
               <Globe className="w-5 h-5 text-primary" />
-              <CardTitle className="text-lg">SEO & Meta Configuration</CardTitle>
-            </div>
-            <CardDescription>Default title and description indexed by search crawlers</CardDescription>
+              SEO &amp; Footer Copy
+            </CardTitle>
+            <CardDescription>Default metadata and brand description.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="meta-title">Default Meta Title</Label>
-              <Input
-                id="meta-title"
-                value={metaTitle}
-                onChange={(e) => {
-                  setMetaTitle(e.target.value);
-                  setHasUnsavedChanges(true);
-                }}
-                placeholder="Mohammed Khizer Shaikh | Web & Mobile Systems for Businesses"
-                required
-              />
+              <Label htmlFor="metaTitle">Default Meta Title</Label>
+              <Input id="metaTitle" {...form.register("metaTitle")} />
+              {errors.metaTitle && <p className="text-xs text-destructive">{errors.metaTitle.message}</p>}
             </div>
-
             <div className="space-y-2">
-              <Label htmlFor="meta-desc">Default Meta Description</Label>
-              <Textarea
-                id="meta-desc"
-                value={metaDescription}
-                onChange={(e) => {
-                  setMetaDescription(e.target.value);
-                  setHasUnsavedChanges(true);
-                }}
-                placeholder="Full-Stack Web & Mobile Developer building web and mobile systems for businesses."
-                rows={2}
-                required
-              />
+              <Label htmlFor="metaDescription">Default Meta Description</Label>
+              <Textarea id="metaDescription" rows={2} {...form.register("metaDescription")} />
+              {errors.metaDescription && <p className="text-xs text-destructive">{errors.metaDescription.message}</p>}
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="footerBio">Footer Bio</Label>
+              <Textarea id="footerBio" rows={2} {...form.register("footerBio")} />
+              {errors.footerBio && <p className="text-xs text-destructive">{errors.footerBio.message}</p>}
             </div>
           </CardContent>
         </Card>
 
-        <Card className="glass border-border/80">
+        <Card className="border-border/60 shadow-sm">
           <CardHeader>
-            <CardTitle className="text-lg">Contact Information & Footer Bio</CardTitle>
-            <CardDescription>Contact email and brief footer summary</CardDescription>
+            <CardTitle className="text-lg">Contact &amp; Social Links</CardTitle>
           </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="contact-email">Contact Email</Label>
-                <Input
-                  id="contact-email"
-                  type="email"
-                  value={contactEmail}
-                  onChange={(e) => {
-                    setContactEmail(e.target.value);
-                    setHasUnsavedChanges(true);
-                  }}
-                  placeholder="work.mkhizer@gmail.com"
-                  required
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="contact-phone">Contact Phone / WhatsApp</Label>
-                <Input
-                  id="contact-phone"
-                  value={contactPhone}
-                  onChange={(e) => {
-                    setContactPhone(e.target.value);
-                    setHasUnsavedChanges(true);
-                  }}
-                  placeholder="+91 9510865651"
-                />
-              </div>
-            </div>
-
+          <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label htmlFor="footer-bio">Footer Summary</Label>
-              <Textarea
-                id="footer-bio"
-                value={footerBio}
-                onChange={(e) => {
-                  setFooterBio(e.target.value);
-                  setHasUnsavedChanges(true);
-                }}
-                placeholder="Full-Stack Web & Mobile Developer building web and mobile systems for businesses."
-                rows={2}
-              />
+              <Label htmlFor="contactEmail">Contact Email</Label>
+              <Input id="contactEmail" type="email" {...form.register("contactEmail")} />
+              {errors.contactEmail && <p className="text-xs text-destructive">{errors.contactEmail.message}</p>}
             </div>
-          </CardContent>
-        </Card>
-
-        <Card className="glass border-border/80">
-          <CardHeader>
-            <CardTitle className="text-lg">Social Profiles</CardTitle>
-            <CardDescription>Links shown in navbar, footer, and contact section</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="soc-gh">GitHub Profile URL</Label>
-                <Input
-                  id="soc-gh"
-                  value={github}
-                  onChange={(e) => {
-                    setGithub(e.target.value);
-                    setHasUnsavedChanges(true);
-                  }}
-                  placeholder="https://github.com/..."
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="soc-in">LinkedIn Profile URL</Label>
-                <Input
-                  id="soc-in"
-                  value={linkedin}
-                  onChange={(e) => {
-                    setLinkedin(e.target.value);
-                    setHasUnsavedChanges(true);
-                  }}
-                  placeholder="https://linkedin.com/in/..."
-                />
-              </div>
+            <div className="space-y-2">
+              <Label htmlFor="contactPhone">Contact Phone</Label>
+              <Input id="contactPhone" {...form.register("contactPhone")} />
+              {errors.contactPhone && <p className="text-xs text-destructive">{errors.contactPhone.message}</p>}
             </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="soc-ig">Instagram URL</Label>
-                <Input
-                  id="soc-ig"
-                  value={instagram}
-                  onChange={(e) => {
-                    setInstagram(e.target.value);
-                    setHasUnsavedChanges(true);
-                  }}
-                  placeholder="https://instagram.com/..."
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="soc-tw">Twitter / X URL</Label>
-                <Input
-                  id="soc-tw"
-                  value={twitter}
-                  onChange={(e) => {
-                    setTwitter(e.target.value);
-                    setHasUnsavedChanges(true);
-                  }}
-                  placeholder="https://x.com/..."
-                />
-              </div>
+            <div className="space-y-2">
+              <Label htmlFor="github">GitHub URL</Label>
+              <Input id="github" {...form.register("socialLinks.github")} />
+              {errors.socialLinks?.github && <p className="text-xs text-destructive">{errors.socialLinks.github.message}</p>}
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="linkedin">LinkedIn URL</Label>
+              <Input id="linkedin" {...form.register("socialLinks.linkedin")} />
+              {errors.socialLinks?.linkedin && <p className="text-xs text-destructive">{errors.socialLinks.linkedin.message}</p>}
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="instagram">Instagram URL</Label>
+              <Input id="instagram" {...form.register("socialLinks.instagram")} />
+              {errors.socialLinks?.instagram && <p className="text-xs text-destructive">{errors.socialLinks.instagram.message}</p>}
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="twitter">X / Twitter URL (Optional)</Label>
+              <Input id="twitter" {...form.register("socialLinks.twitter")} />
+              {errors.socialLinks?.twitter && <p className="text-xs text-destructive">{errors.socialLinks.twitter.message}</p>}
             </div>
           </CardContent>
         </Card>

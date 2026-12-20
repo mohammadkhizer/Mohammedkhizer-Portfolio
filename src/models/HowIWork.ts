@@ -74,8 +74,11 @@ const HowIWorkSchema: Schema = new Schema(
   },
   {
     timestamps: true,
+    strict: true,
     collection: 'how_i_work',
   }
 );
+
+HowIWorkSchema.index({ isPublished: 1 });
 
 export default mongoose.models.HowIWork || mongoose.model<IHowIWork>('HowIWork', HowIWorkSchema);

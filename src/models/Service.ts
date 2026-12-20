@@ -31,8 +31,11 @@ const ServiceSchema: Schema = new Schema(
   },
   {
     timestamps: true,
+    strict: true,
     collection: 'services',
   }
 );
+
+ServiceSchema.index({ isPublished: 1, order: 1 });
 
 export default mongoose.models.Service || mongoose.model<IService>('Service', ServiceSchema);
