@@ -1,11 +1,14 @@
 import { MetadataRoute } from 'next';
+import { BASE_URL } from '@/lib/identity';
+import { CANONICAL_PROJECTS, resolveProjectSlug } from '@/lib/projects-catalog';
+import { getProjects } from '@/lib/db';
 
-const baseUrl = 'https://mohammedkhizershaikh.netlify.app';
+const baseUrl = BASE_URL;
 
-export default function sitemap(): MetadataRoute.Sitemap {
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const now = new Date();
 
-  return [
+  const staticRoutes: MetadataRoute.Sitemap = [
     {
       url: baseUrl,
       lastModified: now,
@@ -19,8 +22,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 0.9,
     },
     {
-      // /skills was previously missing — AI crawlers and Google use sitemap
-      // priority to allocate crawl budget; 0.85 reflects high content value
       url: `${baseUrl}/skills`,
       lastModified: now,
       changeFrequency: 'monthly',
@@ -45,4 +46,24 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 0.7,
     },
   ];
+
+  const projectSlugSet = new Set<string>(Object.keys(CANONICAL_PROJECTS));
+  try {
+    const dbProjects = await getProjects(50, 0);
+    for (const p of dbProjects) {
+      const slug = resolveProjectSlug({ id: p.id, title: p.title });
+      if (slug) projectSlugSet.add(slug);
+    }
+  } catch {
+    // Fallback to canonical project slugs when DB is unavailable during static build
+  }
+
+  const projectRoutes: MetadataRoute.Sitemap = Array.from(projectSlugSet).map((slug) => ({
+    url: `${baseUrl}/projects/${slug}`,
+    lastModified: now,
+    changeFrequency: 'monthly',
+    priority: 0.85,
+  }));
+
+  return [...staticRoutes, ...projectRoutes];
 }

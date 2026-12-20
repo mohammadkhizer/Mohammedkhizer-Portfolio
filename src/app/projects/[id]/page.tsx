@@ -5,6 +5,8 @@ import { Metadata } from 'next';
 import { getProjectData } from '@/lib/cms';
 import { isFilled } from '@/lib/content-guard';
 import { sanitizeSvg } from '@/lib/sanitize';
+import { BASE_URL } from '@/lib/identity';
+import { getCanonicalProjectBySlugOrId } from '@/lib/projects-catalog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -23,7 +25,41 @@ interface PageProps {
   params: Promise<{ id: string }>;
 }
 
-const baseUrl = 'https://mohammedkhizershaikh.netlify.app';
+const baseUrl = BASE_URL;
+
+async function resolveProjectForPage(idOrSlug: string) {
+  const canonical = getCanonicalProjectBySlugOrId(idOrSlug);
+  const dbProject =
+    (await getProjectData(idOrSlug)) ||
+    (canonical?.legacyId ? await getProjectData(canonical.legacyId) : null);
+
+  if (dbProject) {
+    return { project: dbProject, canonical };
+  }
+  if (canonical) {
+    return {
+      project: {
+        id: canonical.slug,
+        title: canonical.title,
+        description: canonical.overview,
+        projectImageUrl: '',
+        liveDemoUrl: canonical.externalUrl || '',
+        githubRepoUrl: '',
+        skillIds: canonical.stack,
+        categorySlug: 'web-apps',
+        status: canonical.statusLabel || '',
+        overview: canonical.overview,
+        problem: canonical.problem,
+        whatIBuilt: canonical.whatIBuilt,
+        result: canonical.result,
+        diagramSvg: '',
+        architectureDiagram: undefined,
+      },
+      canonical,
+    };
+  }
+  return null;
+}
 
 interface CaseStudyOverride {
   displayTitle?: string;
@@ -384,28 +420,35 @@ function StructuredArchitectureSvg({
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { id } = await params;
-  const project = await getProjectData(id);
+  const resolved = await resolveProjectForPage(id);
 
-  if (!project) {
+  if (!resolved) {
     return {
       title: 'Project Not Found',
       description: 'The requested project could not be found.',
     };
   }
 
+  const { project, canonical } = resolved;
   const details = getCaseStudyDetails(project);
-  const displayTitle = details.displayTitle || project.title;
+  const displayTitle = canonical?.title || details.displayTitle || project.title;
+  const desc = (
+    isFilled(project.overview)
+      ? project.overview
+      : canonical?.overview || details.overview
+  ).slice(0, 155);
+  const canonicalSlug = canonical?.slug || id;
 
   return {
     title: `${displayTitle} — Mohammed Khizer Shaikh`,
-    description: (isFilled(project.overview) ? project.overview : details.overview).slice(0, 155),
+    description: desc,
     alternates: {
-      canonical: `${baseUrl}/projects/${id}`,
+      canonical: `${baseUrl}/projects/${canonicalSlug}`,
     },
     openGraph: {
       title: `${displayTitle} — Mohammed Khizer Shaikh`,
-      description: (isFilled(project.overview) ? project.overview : details.overview).slice(0, 155),
-      url: `${baseUrl}/projects/${id}`,
+      description: desc,
+      url: `${baseUrl}/projects/${canonicalSlug}`,
     },
   };
 }
@@ -414,21 +457,32 @@ export const dynamic = 'force-dynamic';
 
 export default async function ProjectDetailPage({ params }: PageProps) {
   const { id } = await params;
-  const project = await getProjectData(id);
+  const resolved = await resolveProjectForPage(id);
 
-  if (!project) {
+  if (!resolved) {
     notFound();
   }
 
+  const { project, canonical } = resolved;
   const details = getCaseStudyDetails(project);
-  const displayTitle = details.displayTitle || project.title;
-  const statusLabel = project.status || details.statusLabel;
-  const overviewText = isFilled(project.overview) ? project.overview : details.overview;
-  const problemText = isFilled(project.problem) ? project.problem : details.problem;
-  const whatIBuiltText = isFilled(project.whatIBuilt) ? project.whatIBuilt : details.built;
-  const resultText = isFilled(project.result) ? project.result : details.result;
+  const displayTitle = canonical?.title || details.displayTitle || project.title;
+  const statusLabel = project.status || canonical?.statusLabel || details.statusLabel;
+  const overviewText = isFilled(project.overview)
+    ? project.overview
+    : canonical?.overview || details.overview;
+  const problemText = isFilled(project.problem)
+    ? project.problem
+    : canonical?.problem || details.problem;
+  const whatIBuiltText = isFilled(project.whatIBuilt)
+    ? project.whatIBuilt
+    : canonical?.whatIBuilt || details.built;
+  const resultText = isFilled(project.result)
+    ? project.result
+    : canonical?.result || details.result;
   const stackItems =
-    project.skillIds && project.skillIds.length > 0 ? project.skillIds : details.stack;
+    project.skillIds && project.skillIds.length > 0
+      ? project.skillIds
+      : canonical?.stack || details.stack;
   const sanitizedSvg = project.diagramSvg ? sanitizeSvg(project.diagramSvg) : '';
   const hasCustomDiagram = !!(
     project.architectureDiagram?.nodes && project.architectureDiagram.nodes.length > 0
@@ -509,7 +563,7 @@ export default async function ProjectDetailPage({ params }: PageProps) {
             <div className="relative w-full aspect-video rounded-xl overflow-hidden border border-border/50 bg-secondary/20">
               <Image
                 src={project.projectImageUrl}
-                alt={displayTitle}
+                alt={canonical?.imageAlt || `${displayTitle} — project screenshot by Mohammed Khizer Shaikh`}
                 fill
                 sizes="(max-width: 768px) 100vw, 896px"
                 className="object-cover"

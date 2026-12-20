@@ -278,7 +278,7 @@ function buildContactAutoReplyEmailHTML(name: string): string {
               <p style="margin:24px 0 0;color:#cbd5e1;font-size:15px;line-height:1.6;">
                 Best regards,<br />
                 <strong style="color:#f8fafc;">Mohammed Khizer Shaikh</strong><br />
-                <span style="color:#94a3b8;font-size:13px;">Full-Stack Web Developer & AI/ML Engineer</span>
+                <span style="color:#94a3b8;font-size:13px;">Full-Stack Developer & AI/ML Enthusiast</span>
               </p>
             </td>
           </tr>

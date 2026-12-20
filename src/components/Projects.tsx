@@ -2,11 +2,13 @@
 
 import * as React from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { ExternalLink, Github, LayoutGrid, Layers } from "lucide-react";
+import { ArrowRight, ExternalLink, Github, LayoutGrid, Layers } from "lucide-react";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
+import { resolveProjectSlug } from "@/lib/projects-catalog";
 
 export interface Project {
   id: string;
@@ -145,20 +147,23 @@ export function Projects({
         {/* Project Grid */}
         {filteredProjects.length > 0 ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8">
-            {filteredProjects.map((project) => (
+            {filteredProjects.map((project) => {
+              const projectSlug = resolveProjectSlug(project);
+              const projectHref = `/projects/${projectSlug}`;
+              return (
               <Card
                 key={project.id}
                 className="glass border-border/40 overflow-hidden flex flex-col h-full shadow-lg group hover:shadow-primary/10 hover:shadow-xl transition-shadow duration-300"
               >
                 {/* Project Image */}
-                <div className="relative aspect-video overflow-hidden bg-secondary/20">
+                <Link href={projectHref} className="relative aspect-video overflow-hidden bg-secondary/20 block">
                   <Image
                     src={
                       project.projectImageUrl ||
                       webAppPlaceholder?.imageUrl ||
                       "https://picsum.photos/seed/project/800/600"
                     }
-                    alt={project.title}
+                    alt={`${project.title} — ${project.categorySlug || "Full-stack"} project screenshot by Mohammed Khizer Shaikh`}
                     fill
                     sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
                     className="object-cover group-hover:scale-105 transition-transform duration-500"
@@ -173,11 +178,15 @@ export function Projects({
                       </span>
                     </div>
                   )}
-                </div>
+                </Link>
 
                 {/* Card Header */}
                 <CardHeader className="p-5 md:p-6 pb-2">
-                  <CardTitle className="text-xl font-bold line-clamp-1">{project.title}</CardTitle>
+                  <CardTitle className="text-xl font-bold line-clamp-1">
+                    <Link href={projectHref} className="hover:text-primary transition-colors">
+                      {project.title}
+                    </Link>
+                  </CardTitle>
                   <pre className="whitespace-pre-wrap font-sans text-xs md:text-sm text-muted-foreground line-clamp-2 leading-relaxed mt-1">
                     {project.description}
                   </pre>
@@ -228,9 +237,16 @@ export function Projects({
                       </Button>
                     )}
                   </div>
+                  <Link
+                    href={projectHref}
+                    className="inline-flex items-center gap-1 text-xs font-bold text-primary hover:underline underline-offset-4"
+                  >
+                    Case Study <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </Link>
                 </CardFooter>
               </Card>
-            ))}
+              );
+            })}
           </div>
         ) : (
           <div className="text-center py-20 text-muted-foreground">

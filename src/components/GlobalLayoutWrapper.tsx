@@ -9,6 +9,7 @@ import { CookieBanner } from "@/components/CookieBanner";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { ScrollToTop } from "@/components/ScrollToTop";
+import { MobileStickyContactBar } from "@/components/MobileStickyContactBar";
 import { Toaster } from "@/components/ui/toaster";
 import { CursorHighlighter } from "@/components/CursorHighlighter";
 import { ThemeProvider } from "@/components/ThemeProvider";
@@ -28,6 +29,7 @@ export function GlobalLayoutWrapper({ children }: { children: React.ReactNode })
       </main>
 
       <Footer />
+      <MobileStickyContactBar />
       <CookieBanner />
       <ScrollToTop />
       <Toaster />

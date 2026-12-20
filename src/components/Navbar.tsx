@@ -76,6 +76,14 @@ export function Navbar() {
             ))}
 
             <Button
+              asChild
+              size="sm"
+              className="rounded-full px-5 font-bold shadow-md shadow-primary/20"
+            >
+              <Link href="/contact">Hire Me</Link>
+            </Button>
+
+            <Button
               variant="ghost"
               size="icon"
               onClick={toggleTheme}
@@ -91,6 +99,14 @@ export function Navbar() {
           </div>
 
           <div className="md:hidden flex items-center gap-2">
+            <Button
+              asChild
+              size="sm"
+              className="rounded-full px-5 font-bold shadow-md shadow-primary/20"
+            >
+              <Link href="/contact">Hire Me</Link>
+            </Button>
+
             <Button
               variant="ghost"
               size="icon"
@@ -171,7 +187,14 @@ export function Navbar() {
             })}
           </nav>
 
-          <div className="p-8 border-t border-border bg-secondary/20 shrink-0">
+          <div className="p-6 border-t border-border bg-secondary/20 shrink-0 space-y-4">
+            <Button
+              asChild
+              className="w-full rounded-xl font-bold shadow-lg shadow-primary/20"
+              onClick={() => setIsMobileMenuOpen(false)}
+            >
+              <Link href="/contact">Hire Me / Get in Touch</Link>
+            </Button>
             <div className="space-y-1">
               <p className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground">Portfolio of</p>
               <p className="text-sm font-bold">Mohammed Khizer Shaikh</p>

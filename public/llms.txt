@@ -1,82 +1,54 @@
 # Mohammed Khizer Shaikh — Portfolio
 
-> Mohammed Khizer Shaikh is a Full-Stack Web Developer and AI/ML engineer based in Ahmedabad, Gujarat, India.
-> He specializes in React, Next.js, TypeScript, Python, Django, and MongoDB.
-> Currently pursuing a Bachelor of Engineering in Computer Science at SVGU.
+> Mohammed Khizer Shaikh is a full-stack developer in Ahmedabad, India, building web apps with Next.js, TypeScript and MongoDB, with a background in AI/ML and computer networking. He is the founder of Comtrack Infotech.
 
+- Role: Full-Stack Developer & AI/ML Enthusiast
+- Education: B.Tech in Computer Science and Engineering, SVGU (Sumandeep Vidyapeeth General University) — 3rd Year; Diploma in Computer Engineering (AI & ML), LJ University
+- Organization: Comtrack Infotech (https://comtrackinfotech.in)
 - [Full Detailed LLM Context](https://mohammedkhizershaikh.netlify.app/llms-full.txt): Complete knowledge graph, project catalog, and technical specifications for AI agents.
 
 ## About
 
-
-Mohammed Khizer Shaikh (also known as MK) is a passionate Full-Stack Web Developer and AI/ML enthusiast.
-He builds highly performant, user-centric web applications that bridge complex algorithms with intuitive design.
-He has completed a Diploma in AI/ML from LJ University and has professional experience as a Python Developer Intern at Way to Web, where he worked on the Tripboss project using Django.
+Mohammed Khizer Shaikh is a full-stack developer in Ahmedabad, India, building web apps with Next.js, TypeScript and MongoDB, with a background in AI/ML and computer networking. He is the founder of Comtrack Infotech.
 
 ## Contact
 
+- Contact Page: https://mohammedkhizershaikh.netlify.app/contact
 - Email: work.mkhizer@gmail.com
 - Phone: +91 9510865651
 - Location: Ahmedabad, Gujarat, India
 - LinkedIn: https://in.linkedin.com/in/mohammed-khizer-shaikh
 - GitHub: https://github.com/mohammadkhizer
 - Instagram: https://www.instagram.com/khizerrrr11/
+- Comtrack Infotech: https://comtrackinfotech.in
 
 ## Technical Skills
 
-### Frontend Development
-React, Next.js, TypeScript, JavaScript, HTML5, CSS3, Tailwind CSS
-
-### Backend Development
-Python, Django, Node.js, REST APIs, Express.js
-
-### Databases
-MongoDB, MySQL, PostgreSQL
-
-### AI / Machine Learning
-Machine Learning, Artificial Intelligence, Python AI/ML libraries, scikit-learn
-
-### Programming Languages
-Python, JavaScript, TypeScript, C, C++
-
-### Tools & Systems
-Git, GitHub, Linux, VS Code, Netlify, Vercel, Sentry
+- Frontend: Next.js, React, TypeScript, JavaScript, Tailwind CSS, HTML5, CSS3
+- Backend: Node.js, Python, Django, REST APIs, Express.js
+- Databases: MongoDB, Firebase, MySQL, PostgreSQL, Redis
+- AI / ML & Networking: AI/ML, Computer Networking, scikit-learn
+- Tools: Git, GitHub, Linux, VS Code, Netlify, Vercel, Sentry
 
 ## Education
 
-- Bachelor of Engineering (B.E.) in Computer Science — Sumandeep Vidyapeeth General University (SVGU), Ahmedabad (3rd Year, In Progress)
-- Diploma in AI/ML — LJ University, Ahmedabad (Completed)
+- B.Tech in Computer Science and Engineering, SVGU (Sumandeep Vidyapeeth General University), Ahmedabad, Gujarat, India (3rd Year, In Progress)
+- Diploma in Computer Engineering (AI & ML) — LJ University, Ahmedabad, Gujarat, India (Completed)
 
-## Professional Experience
+## Experience
 
-- Python Developer Intern — Way to Web, Ahmedabad
-  - Worked on the Tripboss travel platform using Django
-  - Built REST API endpoints and database integrations
-  - Tech stack: Python, Django, MongoDB
+- Founder, Comtrack Infotech (https://comtrackinfotech.in) — TODO_CONFIRM: Confirm exact title (Founder vs Computer Network Engineer Intern) and start/end dates
+- Python Developer Intern — Way to Web, Ahmedabad (Tripboss travel platform using Python, Django, MongoDB)
 
-## Portfolio Projects
+## Projects
 
-Mohammed Khizer has built projects in the following domains:
-- Full-stack web applications using React and Next.js
-- AI-powered assistants and chatbots
-- Django REST API backends
-- Event management platforms
-- Portfolio and personal branding websites
-
-For detailed project information, visit: https://mohammedkhizershaikh.netlify.app/projects
-
-## Certifications
-
-Mohammed Khizer holds 8+ professional certifications in web development, cloud computing, and AI/ML.
-For the full list, visit: https://mohammedkhizershaikh.netlify.app/experience
+- [Fashion Studio Inventory & Billing System](https://mohammedkhizershaikh.netlify.app/projects/fashion-studio-inventory) — Real-time inventory, orders, barcode generation, and invoicing (Next.js, TypeScript, Firebase, Tailwind CSS)
+- [Tech Kurukshetra](https://mohammedkhizershaikh.netlify.app/projects/tech-kurukshetra) — Public event platform at https://techkurukshetra.in (Next.js, TypeScript, MongoDB, Tailwind CSS)
+- [Campus Hub](https://mohammedkhizershaikh.netlify.app/projects/campus-hub) — Tuition-class SaaS / earlier academic quiz platform concept (TODO_CONFIRM) (Next.js, TypeScript, MongoDB, Redis, LiveKit)
 
 ## Availability
 
-Mohammed Khizer is open to:
-- Full-time software engineering opportunities
-- Freelance web development projects
-- AI/ML engineering collaborations
-- Remote and hybrid roles
+Mohammed Khizer Shaikh is open to full-stack software engineering roles, freelance web development projects, and technical collaborations.
 
 ## Pages
 
